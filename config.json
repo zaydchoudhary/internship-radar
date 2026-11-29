@@ -2,7 +2,8 @@
   "_comment": "Tuning lives here, not in the code. Edit, save, next run picks it up.",
   "min_score": 2,
   "max_age_days": 1,
-  "workers": 6,
+  "workers": 12,
+  "board_sample": 300,
   "feeds": [
     "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json"
   ],

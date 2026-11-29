@@ -21,7 +21,8 @@ Usage
   radar.py --import FILE   load listings saved by a previous run
   radar.py --export FILE   write every listing to JSON (the website's data)
 """
-import json, os, re, sqlite3, sys, time, hashlib, smtplib, subprocess, urllib.request, urllib.error
+import datetime, json, os, re, sqlite3, sys, time, hashlib, smtplib, subprocess
+import urllib.request, urllib.error
 import concurrent.futures as futures
 from email.message import EmailMessage
 
@@ -247,6 +248,38 @@ def harvest(conn, records):
     return conn.execute("SELECT COUNT(*) FROM boards").fetchone()[0]
 
 
+WD_AGE = re.compile(r"posted\s+(today|yesterday|(\d+)\+?\s*days?)", re.I)
+
+
+def iso_ts(v):
+    """ISO 8601 (with or without a zone) or epoch ms/seconds -> epoch seconds, else 0."""
+    if not v:
+        return 0
+    if isinstance(v, (int, float)):
+        # Lever hands out milliseconds; anything that large cannot be seconds.
+        return int(v / 1000) if v > 10_000_000_000 else int(v)
+    t = str(v).strip().replace("Z", "+00:00")
+    try:
+        d = datetime.datetime.fromisoformat(t)
+    except ValueError:
+        return 0
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=datetime.timezone.utc)
+    return int(d.timestamp())
+
+
+def wd_ts(text):
+    """Workday gives "Posted Today" / "Posted 6 Days Ago", never a date. Resolve to the
+    start of that day: a same-day posting must read as today, not as 24 hours ago."""
+    m = WD_AGE.search(text or "")
+    if not m:
+        return 0
+    days = 0 if m.group(1).lower() == "today" else 1 if m.group(1).lower() == "yesterday" \
+        else int(m.group(2))
+    midnight = int(time.time()) // 86400 * 86400
+    return midnight - days * 86400
+
+
 def fetch_workday(tenant, dc, site, company, pages=4):
     url = f"https://{tenant}.{dc}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
     out = []
@@ -258,7 +291,7 @@ def fetch_workday(tenant, dc, site, company, pages=4):
             path = p.get("externalPath") or ""
             full = f"https://{tenant}.{dc}.myworkdayjobs.com/{site}{path}" if path else url
             out.append(rec("workday:" + tenant, company or tenant, p.get("title"),
-                           p.get("locationsText") or "", full))
+                           p.get("locationsText") or "", full, wd_ts(p.get("postedOn"))))
         if len(posts) < 20 or len(out) >= (d.get("total") or 0):
             break
     return out
@@ -267,21 +300,24 @@ def fetch_workday(tenant, dc, site, company, pages=4):
 def fetch_greenhouse(token, company):
     d = http(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs")
     return [rec("greenhouse:" + token, company or token, j.get("title"),
-                (j.get("location") or {}).get("name") or "", j.get("absolute_url"))
+                (j.get("location") or {}).get("name") or "", j.get("absolute_url"),
+                iso_ts(j.get("first_published") or j.get("updated_at")))
             for j in d.get("jobs") or []]
 
 
 def fetch_lever(token, company):
     d = http(f"https://api.lever.co/v0/postings/{token}?mode=json")
     return [rec("lever:" + token, company or token, j.get("text"),
-                (j.get("categories") or {}).get("location") or "", j.get("hostedUrl"))
+                (j.get("categories") or {}).get("location") or "", j.get("hostedUrl"),
+                iso_ts(j.get("createdAt")))
             for j in d if isinstance(d, list)]
 
 
 def fetch_ashby(token, company):
     d = http(f"https://api.ashbyhq.com/posting-api/job-board/{token}")
     return [rec("ashby:" + token, company or token, j.get("title"), j.get("location") or "",
-                j.get("jobUrl")) for j in d.get("jobs") or []]
+                j.get("jobUrl"), iso_ts(j.get("publishedAt") or j.get("updatedAt")))
+            for j in d.get("jobs") or []]
 
 
 def fetch_smartrecruiters(token, company):
@@ -295,33 +331,81 @@ def fetch_smartrecruiters(token, company):
             where = ", ".join(x for x in (loc.get("city"), loc.get("region")) if x) or \
                     (loc.get("country") or "")
             out.append(rec("smartrecruiters:" + token, company or token, j.get("name"), where,
-                           f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}"))
+                           f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
+                           iso_ts(j.get("releasedDate"))))
         if len(items) < 100:
             break
     return out
 
 
-def fetch_boards(conf):
-    """Query the pinned employer boards in parallel, bounded and polite."""
-    jobs = []
+def board_call(ats, token, extra, company):
+    """(function, args) for one board, whatever ATS it is."""
+    if ats == "workday":
+        dc, _, site = (extra or "wd1/External").partition("/")
+        return fetch_workday, (token, dc, site or "External", company)
+    return {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_ashby,
+            "smartrecruiters": fetch_smartrecruiters}[ats], (token, company)
+
+
+def due_boards(conn, n, skip):
+    """The n harvested boards queried longest ago. Boards that have failed repeatedly are
+    left out: a harvested slug that 404s is usually a dead site, not a blip."""
+    if n <= 0:
+        return []
+    rows = conn.execute(
+        "SELECT ats, token, extra, company FROM boards "
+        "WHERE fails < 3 ORDER BY queried ASC, seen DESC LIMIT ?", (n + len(skip),)).fetchall()
+    return [r for r in rows if (r[0], r[1], r[2]) not in skip][:n]
+
+
+def fetch_boards(conf, conn=None):
+    """Query employer boards in parallel: the pinned ones every pass, plus a rotating
+    slice of the harvested ones so all ~2,300 are covered over a few hours.
+
+    Boards are the only source that can show a posting the day it opens — the aggregate
+    feed lags about a day — so this is what makes max_age_days 1 worth anything.
+    """
+    jobs, pinned = [], set()
     for b in conf["boards"]["workday"]:
-        jobs.append((fetch_workday, (b["tenant"], b["dc"], b["site"], b.get("company"))))
+        key = ("workday", b["tenant"], f"{b['dc']}/{b['site']}")
+        pinned.add(key)
+        jobs.append((key, fetch_workday,
+                     (b["tenant"], b["dc"], b["site"], b.get("company"))))
     for ats, fn in (("greenhouse", fetch_greenhouse), ("lever", fetch_lever),
                     ("ashby", fetch_ashby), ("smartrecruiters", fetch_smartrecruiters)):
         for b in conf["boards"].get(ats, []):
-            jobs.append((fn, (b["token"], b.get("company"))))
+            key = (ats, b["token"], "")
+            pinned.add(key)
+            jobs.append((key, fn, (b["token"], b.get("company"))))
 
-    out, failed = [], 0
+    sampled = 0
+    if conn is not None:
+        for ats, token, extra, company in due_boards(
+                conn, conf.get("board_sample", 0), pinned):
+            fn, args = board_call(ats, token, extra, company)
+            jobs.append(((ats, token, extra), fn, args))
+            sampled += 1
+
+    out, ok, bad = [], [], []
     with futures.ThreadPoolExecutor(max_workers=conf.get("workers", 6)) as ex:
-        running = {ex.submit(fn, *args): args for fn, args in jobs}
+        running = {ex.submit(fn, *args): key for key, fn, args in jobs}
         for fut in futures.as_completed(running):
+            key = running[fut]
             try:
                 out.extend(fut.result())
-            except Exception as e:
-                failed += 1
-                log(f"  board failed {running[fut][0]}: {type(e).__name__} {str(e)[:70]}")
-    if failed:
-        log(f"  {failed} of {len(jobs)} boards unreachable this pass")
+                ok.append(key)
+            except Exception:
+                bad.append(key)
+    # One line, not one per board: a 300-board pass always has dead slugs in it.
+    log(f"  boards queried {len(jobs)} ({len(jobs) - sampled} pinned, {sampled} sampled), "
+        f"{len(bad)} unreachable")
+    if conn is not None:
+        now = int(time.time())
+        conn.executemany("UPDATE boards SET queried=?, fails=0 WHERE ats=? AND token=? "
+                         "AND extra=?", [(now,) + k for k in ok])
+        conn.executemany("UPDATE boards SET queried=?, fails=fails+1 WHERE ats=? AND token=? "
+                         "AND extra=?", [(now,) + k for k in bad])
+        conn.commit()
     return out
 
 
@@ -336,11 +420,19 @@ def db():
       posted INTEGER, first_seen INTEGER, last_seen INTEGER, emailed INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS boards(
       ats TEXT, token TEXT, extra TEXT, company TEXT, seen INTEGER,
+      queried INTEGER DEFAULT 0, fails INTEGER DEFAULT 0,
       PRIMARY KEY(ats, token, extra));
     CREATE TABLE IF NOT EXISTS runs(
       ts INTEGER, seen INTEGER, kept INTEGER, fresh INTEGER, note TEXT);
     CREATE INDEX IF NOT EXISTS jobs_new ON jobs(emailed, score DESC, first_seen DESC);
     """)
+    # databases made before board sampling existed
+    have = {r[1] for r in conn.execute("PRAGMA table_info(boards)")}
+    for col in ("queried", "fails"):
+        if col not in have:
+            conn.execute(f"ALTER TABLE boards ADD COLUMN {col} INTEGER DEFAULT 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS boards_due ON boards(fails, queried)")
+    conn.commit()
     return conn
 
 
@@ -418,7 +510,10 @@ def save(conn, rows):
         "INSERT INTO jobs(key,source,company,title,location,area,url,score,posted,"
         "first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?," + str(now) + "," + str(now) + ") "
         "ON CONFLICT(key) DO UPDATE SET last_seen=" + str(now) +
-        ", score=MAX(jobs.score, excluded.score)", rows)
+        ", score=MAX(jobs.score, excluded.score)"
+        # a row saved before the boards reported dates has posted=0; let it learn one,
+        # otherwise it can never age out
+        ", posted=MAX(jobs.posted, excluded.posted)", rows)
     conn.commit()
     after = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
     return after - before
@@ -725,6 +820,28 @@ def selfcheck():
     if keep([r(now - 200 * day)], dict(conf, max_age_days=0)) == []:
         fails.append("max_age_days 0 should switch the age filter off")
 
+    # --- posting dates from the boards
+    def ts(label, got, want, why):
+        if got != want:
+            fails.append(f"{label}: wanted {want}, got {got}  ({why})")
+    ts("iso_ts Z", iso_ts("2026-11-25T15:27:28.875Z"), 1795620448, "SmartRecruiters releasedDate")
+    ts("iso_ts offset", iso_ts("2026-03-09T16:05:19-04:00"), 1773086719, "Greenhouse first_published")
+    ts("iso_ts ms", iso_ts(1764460800000), 1764460800, "Lever createdAt is milliseconds")
+    ts("iso_ts secs", iso_ts(1764460800), 1764460800, "already seconds")
+    ts("iso_ts junk", iso_ts("not a date"), 0, "unparseable means unknown, not now")
+    ts("iso_ts none", iso_ts(None), 0, "missing means unknown")
+    midnight = int(time.time()) // 86400 * 86400
+    ts("wd today", wd_ts("Posted Today"), midnight, "same-day Workday posting")
+    ts("wd yesterday", wd_ts("Posted Yesterday"), midnight - 86400, "yesterday")
+    ts("wd 6 days", wd_ts("Posted 6 Days Ago"), midnight - 6 * 86400, "n days")
+    ts("wd 30+", wd_ts("Posted 30+ Days Ago"), midnight - 30 * 86400, "the 30+ bucket")
+    ts("wd junk", wd_ts(""), 0, "no text means unknown")
+    # "Posted Today" must survive a 1-day window; a plain now-86400 would not.
+    if keep([rec("workday:x", "Acme", "Network Engineer Intern", ["Chicago, IL"],
+                 "https://x/1", wd_ts("Posted Today"), True)],
+            dict(conf, max_age_days=1)) == []:
+        fails.append("a Workday posting marked Posted Today was aged out at max_age_days 1")
+
     for f in fails:
         print("  FAIL " + f)
     print(f"\nselfcheck: {'all passed' if not fails else str(len(fails)) + ' failed'}")
@@ -745,8 +862,8 @@ def run(dry=False, everything=False):
     feed = fetch_feed(conf)
     log(f"feed: {len(feed)} listings")
     learned = harvest(conn, feed)
-    boards = fetch_boards(conf)
-    log(f"boards: {len(boards)} listings from {sum(len(v) for v in conf['boards'].values())} employers")
+    boards = fetch_boards(conf, conn)
+    log(f"boards: {len(boards)} listings")
 
     rows = keep(feed + boards, conf)
     fresh = save(conn, rows)
