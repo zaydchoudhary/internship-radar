@@ -1,0 +1,7 @@
+# local state, rebuilt from docs/data.json on every run
+radar.db
+*.log
+digest.html
+# never commit mail credentials
+smtp.json
+__pycache__/

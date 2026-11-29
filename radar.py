@@ -1,0 +1,768 @@
+#!/usr/bin/env python3
+"""Internship Radar - watches for network engineering / infrastructure internships.
+
+One file, standard library only. Each pass:
+  1. pulls a broad internship feed (thousands of live listings)
+  2. queries named employer job boards directly (Workday / Greenhouse / Lever /
+     Ashby / SmartRecruiters), using board slugs harvested from the feed itself
+  3. scores every posting against the role keywords, vetoes the noise
+  4. keeps only the areas in config.json, drops anything already seen
+  5. emails a digest of what is new
+
+Usage
+  radar.py                 one pass, email anything new            (what launchd runs)
+  radar.py --dry           one pass, no email, print the table
+  radar.py --digest        rebuild the last digest and open it
+  radar.py --all           digest of everything on file, not just new
+  radar.py --install       write and load the LaunchAgent
+  radar.py --setup-email   write smtp.json (you type your own password)
+  radar.py --status        counts, last run, next steps
+  radar.py --check         run the filter self check
+  radar.py --import FILE   load listings saved by a previous run
+  radar.py --export FILE   write every listing to JSON (the website's data)
+"""
+import json, os, re, sqlite3, sys, time, hashlib, smtplib, subprocess, urllib.request, urllib.error
+import concurrent.futures as futures
+from email.message import EmailMessage
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(HERE, "radar.db")
+CFG_PATH = os.path.join(HERE, "config.json")
+SMTP_PATH = os.path.join(HERE, "smtp.json")
+DIGEST_PATH = os.path.join(HERE, "digest.html")
+LOG_PATH = os.path.join(HERE, "radar.log")
+LABEL = "local.internship-radar"
+PLIST = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+
+# ---------------------------------------------------------------- plumbing
+
+def log(msg):
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}"
+    print(line, flush=True)
+    try:
+        with open(LOG_PATH, "a") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def cfg():
+    with open(CFG_PATH) as f:
+        return json.load(f)
+
+
+def http(url, data=None, timeout=30, tries=3):
+    """GET, or POST when data is given. Returns parsed JSON or raises."""
+    headers = {"User-Agent": UA, "Accept": "application/json"}
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode()
+        headers["Content-Type"] = "application/json"
+    last = None
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, data=body, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            # 4xx other than 429 will not fix itself, so stop early
+            if e.code != 429 and 400 <= e.code < 500:
+                raise
+            last = e
+        except Exception as e:
+            last = e
+        time.sleep(1.5 * (attempt + 1))
+    raise last
+
+
+# ---------------------------------------------------------------- matching
+
+def matcher(terms):
+    """Word-boundary alternation. Keeps 'ux' out of 'linux' and 'ml' out of 'html'."""
+    if not terms:
+        return None
+    parts = sorted((re.escape(t.strip().lower()) for t in terms if t.strip()), key=len, reverse=True)
+    return re.compile(r"\b(?:" + "|".join(parts) + r")\b")
+
+
+INTERN = re.compile(r"\b(intern|interns|internship|internships|co-?op|co-?ops|"
+                    r"summer analyst|early career|early talent|apprentice|trainee|placement)\b", re.I)
+REMOTE = re.compile(r"\b(remote|work from home|wfh|anywhere|distributed|virtual|hybrid)\b", re.I)
+US_WIDE = re.compile(r"\b(united states|usa|u\.s\.|nationwide|multiple locations|various locations|"
+                     r"\d+ locations)\b", re.I)
+FOREIGN = re.compile(r"\b(canada|ontario|quebec|british columbia|india|bangalore|bengaluru|hyderabad|"
+                     r"pune|chennai|united kingdom|london|ireland|dublin|germany|munich|berlin|france|"
+                     r"paris|spain|netherlands|amsterdam|poland|israel|tel aviv|japan|tokyo|china|"
+                     r"shanghai|beijing|shenzhen|singapore|australia|sydney|brazil|mexico|philippines|"
+                     r"taiwan|korea|vietnam|malaysia|switzerland|sweden|denmark|norway|finland|italy|"
+                     r"portugal|romania|czech|hungary|austria|belgium|egypt|turkey|argentina|chile|"
+                     r"colombia|costa rica|new zealand|south africa|dubai|uae|saudi)\b", re.I)
+
+STATE_NAME = {
+    "AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california",
+    "CO": "colorado", "CT": "connecticut", "DE": "delaware", "FL": "florida", "GA": "georgia",
+    "HI": "hawaii", "ID": "idaho", "IL": "illinois", "IN": "indiana", "IA": "iowa",
+    "KS": "kansas", "KY": "kentucky", "LA": "louisiana", "ME": "maine", "MD": "maryland",
+    "MA": "massachusetts", "MI": "michigan", "MN": "minnesota", "MS": "mississippi",
+    "MO": "missouri", "MT": "montana", "NE": "nebraska", "NV": "nevada",
+    "NH": "new hampshire", "NJ": "new jersey", "NM": "new mexico", "NY": "new york",
+    "NC": "north carolina", "ND": "north dakota", "OH": "ohio", "OK": "oklahoma",
+    "OR": "oregon", "PA": "pennsylvania", "RI": "rhode island", "SC": "south carolina",
+    "SD": "south dakota", "TN": "tennessee", "TX": "texas", "UT": "utah", "VT": "vermont",
+    "VA": "virginia", "WA": "washington", "WV": "west virginia", "WI": "wisconsin",
+    "WY": "wyoming", "DC": "district of columbia",
+}
+
+
+def state_hit(hay, code):
+    """True when a location string names this state, by code or by full name."""
+    code = code.upper()
+    if re.search(r"(?:^|[,|/(]\s*)" + code + r"(?:\s*(?:$|[,|/)]))", hay, re.I):
+        return True
+    name = STATE_NAME.get(code)
+    return bool(name and re.search(r"\b" + name + r"\b", hay, re.I))
+
+
+def area_of(locations, conf):
+    """Which configured area this posting sits in, or None to drop it."""
+    hay = " | ".join(str(l) for l in locations if l and str(l).strip())
+    if not hay:
+        return None
+    named = {code for code in STATE_NAME if state_hit(hay, code)}
+    if FOREIGN.search(hay) and not (named or US_WIDE.search(hay)):
+        return None
+
+    def wanted(spec):
+        return {s.upper() for s in spec.get("states", [])}
+
+    # 1. the posting names a state he wants
+    for name, spec in conf["areas"].items():
+        if named & wanted(spec):
+            return name
+    # 2. it names a city he wants, and no other state contradicts it.
+    #    This is what keeps "Aurora, CO" out of Chicagoland.
+    for name, spec in conf["areas"].items():
+        if named and not (named & wanted(spec)):
+            continue
+        for city in spec.get("cities", []):
+            if re.search(r"\b" + re.escape(city.lower()) + r"\b", hay, re.I):
+                return name
+    # 3. remote, or no area stated at all
+    for name, spec in conf["areas"].items():
+        if spec.get("remote") and REMOTE.search(hay):
+            return name
+        if spec.get("us_wide") and US_WIDE.search(hay):
+            return name
+    # 4. anywhere else in the US. He relocates for an internship, so a named US state
+    #    that is not one of his home areas still counts, it just groups on its own.
+    #    Checked last so Remote and his four areas keep their own groups.
+    for name, spec in conf["areas"].items():
+        if spec.get("any_state") and named:
+            return name
+    return None
+
+
+def score_of(title, conf, M):
+    """Role score, or None when a veto word kills it.
+
+    Weights add up across distinct matching terms, which is what separates a real
+    sysadmin posting ("Unix/Linux Systems Engineer") from a software one that merely
+    mentions the same word ("Software Engineering Intern - C++ - Unix").
+    """
+    t = (title or "").lower()
+    if M["veto"] and M["veto"].search(t):
+        return None
+    total = 0
+    for weight, m in M["roles"].items():
+        if m:
+            total += int(weight) * len(set(m.findall(t)))
+    return min(total, 8)
+
+
+# ---------------------------------------------------------------- sources
+
+def rec(source, company, title, locations, url, posted=0, active=True):
+    if isinstance(locations, str):
+        locations = [locations]
+    return {"source": source, "company": (company or "").strip(),
+            "title": (title or "").strip(), "locations": [str(l) for l in (locations or [])],
+            "url": (url or "").strip(), "posted": int(posted or 0), "active": bool(active)}
+
+
+def fetch_feed(conf):
+    """The broad aggregator feed. One request, thousands of listings."""
+    out = []
+    for url in conf["feeds"]:
+        try:
+            data = http(url, timeout=60)
+        except Exception as e:
+            log(f"  feed failed {url.rsplit('/', 3)[-1]}: {type(e).__name__} {e}")
+            continue
+        for r in data if isinstance(data, list) else []:
+            if not r.get("is_visible", True):
+                continue
+            out.append(rec("feed", r.get("company_name"), r.get("title"),
+                           r.get("locations") or [], r.get("url"),
+                           r.get("date_posted"), r.get("active", True)))
+    return out
+
+
+SLUG = {
+    "workday": re.compile(r"https?://([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com/"
+                          r"(?:[a-z]{2}-[A-Z]{2}/)?([^/?#]+)/job/", re.I),
+    "greenhouse": re.compile(r"(?:boards|job-boards)\.greenhouse\.io/([^/?#]+)", re.I),
+    "lever": re.compile(r"jobs\.lever\.co/([^/?#]+)", re.I),
+    "ashby": re.compile(r"jobs\.ashbyhq\.com/([^/?#]+)", re.I),
+    "smartrecruiters": re.compile(r"jobs\.smartrecruiters\.com/([^/?#]+)", re.I),
+}
+
+
+def harvest(conn, records):
+    """Learn board slugs from the feed's own URLs, so coverage grows by itself."""
+    now = int(time.time())
+    rows = []
+    for r in records:
+        u = r["url"]
+        if not u:
+            continue
+        m = SLUG["workday"].search(u)
+        if m:
+            rows.append(("workday", m.group(1), f"{m.group(2)}/{m.group(3)}", r["company"], now))
+            continue
+        for ats in ("greenhouse", "lever", "ashby", "smartrecruiters"):
+            m = SLUG[ats].search(u)
+            if m:
+                rows.append((ats, m.group(1), "", r["company"], now))
+                break
+    conn.executemany("INSERT INTO boards(ats,token,extra,company,seen) VALUES(?,?,?,?,?) "
+                     "ON CONFLICT(ats,token,extra) DO UPDATE SET seen=excluded.seen,"
+                     "company=COALESCE(NULLIF(excluded.company,''),company)", rows)
+    conn.commit()
+    return conn.execute("SELECT COUNT(*) FROM boards").fetchone()[0]
+
+
+def fetch_workday(tenant, dc, site, company, pages=4):
+    url = f"https://{tenant}.{dc}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
+    out = []
+    for page in range(pages):
+        d = http(url, data={"appliedFacets": {}, "limit": 20, "offset": page * 20,
+                            "searchText": "intern"})
+        posts = d.get("jobPostings") or []
+        for p in posts:
+            path = p.get("externalPath") or ""
+            full = f"https://{tenant}.{dc}.myworkdayjobs.com/{site}{path}" if path else url
+            out.append(rec("workday:" + tenant, company or tenant, p.get("title"),
+                           p.get("locationsText") or "", full))
+        if len(posts) < 20 or len(out) >= (d.get("total") or 0):
+            break
+    return out
+
+
+def fetch_greenhouse(token, company):
+    d = http(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs")
+    return [rec("greenhouse:" + token, company or token, j.get("title"),
+                (j.get("location") or {}).get("name") or "", j.get("absolute_url"))
+            for j in d.get("jobs") or []]
+
+
+def fetch_lever(token, company):
+    d = http(f"https://api.lever.co/v0/postings/{token}?mode=json")
+    return [rec("lever:" + token, company or token, j.get("text"),
+                (j.get("categories") or {}).get("location") or "", j.get("hostedUrl"))
+            for j in d if isinstance(d, list)]
+
+
+def fetch_ashby(token, company):
+    d = http(f"https://api.ashbyhq.com/posting-api/job-board/{token}")
+    return [rec("ashby:" + token, company or token, j.get("title"), j.get("location") or "",
+                j.get("jobUrl")) for j in d.get("jobs") or []]
+
+
+def fetch_smartrecruiters(token, company):
+    out = []
+    for offset in (0, 100):
+        d = http(f"https://api.smartrecruiters.com/v1/companies/{token}/postings"
+                 f"?limit=100&offset={offset}")
+        items = d.get("content") or []
+        for j in items:
+            loc = j.get("location") or {}
+            where = ", ".join(x for x in (loc.get("city"), loc.get("region")) if x) or \
+                    (loc.get("country") or "")
+            out.append(rec("smartrecruiters:" + token, company or token, j.get("name"), where,
+                           f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}"))
+        if len(items) < 100:
+            break
+    return out
+
+
+def fetch_boards(conf):
+    """Query the pinned employer boards in parallel, bounded and polite."""
+    jobs = []
+    for b in conf["boards"]["workday"]:
+        jobs.append((fetch_workday, (b["tenant"], b["dc"], b["site"], b.get("company"))))
+    for ats, fn in (("greenhouse", fetch_greenhouse), ("lever", fetch_lever),
+                    ("ashby", fetch_ashby), ("smartrecruiters", fetch_smartrecruiters)):
+        for b in conf["boards"].get(ats, []):
+            jobs.append((fn, (b["token"], b.get("company"))))
+
+    out, failed = [], 0
+    with futures.ThreadPoolExecutor(max_workers=conf.get("workers", 6)) as ex:
+        running = {ex.submit(fn, *args): args for fn, args in jobs}
+        for fut in futures.as_completed(running):
+            try:
+                out.extend(fut.result())
+            except Exception as e:
+                failed += 1
+                log(f"  board failed {running[fut][0]}: {type(e).__name__} {str(e)[:70]}")
+    if failed:
+        log(f"  {failed} of {len(jobs)} boards unreachable this pass")
+    return out
+
+
+# ---------------------------------------------------------------- store
+
+def db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS jobs(
+      key TEXT PRIMARY KEY, source TEXT, company TEXT, title TEXT,
+      location TEXT, area TEXT, url TEXT, score INTEGER,
+      posted INTEGER, first_seen INTEGER, last_seen INTEGER, emailed INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS boards(
+      ats TEXT, token TEXT, extra TEXT, company TEXT, seen INTEGER,
+      PRIMARY KEY(ats, token, extra));
+    CREATE TABLE IF NOT EXISTS runs(
+      ts INTEGER, seen INTEGER, kept INTEGER, fresh INTEGER, note TEXT);
+    CREATE INDEX IF NOT EXISTS jobs_new ON jobs(emailed, score DESC, first_seen DESC);
+    """)
+    return conn
+
+
+SUFFIX = re.compile(r"\b(corporation|corp|incorporated|inc|llc|ltd|limited|plc|"
+                    r"company|holdings|group)\b\.?", re.I)
+
+
+def squash(s):
+    return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+
+def key_of(r, area):
+    """Same role at the same company in the same area is one listing, however many
+    boards and mirror sites it appears on."""
+    base = f"{squash(SUFFIX.sub('', r['company']))}|{squash(r['title'])}|{area}"
+    return hashlib.sha1(base.encode()).hexdigest()[:16]
+
+
+def keep(records, conf):
+    """Filter and score. Returns rows ready for the database."""
+    M = {"veto": matcher(conf["veto"]),
+         "roles": {w: matcher(terms) for w, terms in conf["role_scores"].items()}}
+    min_score = conf.get("min_score", 2)
+    boost = {c.lower() for c in conf.get("boost_companies", [])}
+    seen = {}
+    for r in records:
+        if not r["active"] or not r["title"] or not r["url"]:
+            continue
+        if not INTERN.search(r["title"]):
+            continue
+        s = score_of(r["title"], conf, M)
+        if s is None:
+            continue
+        if r["company"].lower() in boost:
+            s += 1
+        if s < min_score:
+            continue
+        area = area_of(r["locations"], conf)
+        if not area:
+            continue
+        k = key_of(r, area)
+        row = (k, r["source"], r["company"], r["title"],
+               ", ".join(r["locations"])[:200], area, r["url"], s, r["posted"])
+        if k in seen and seen[k][7] >= s:
+            continue
+        seen[k] = row
+    return list(seen.values())
+
+
+def save(conn, rows):
+    now = int(time.time())
+    before = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    conn.executemany(
+        "INSERT INTO jobs(key,source,company,title,location,area,url,score,posted,"
+        "first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?," + str(now) + "," + str(now) + ") "
+        "ON CONFLICT(key) DO UPDATE SET last_seen=" + str(now) +
+        ", score=MAX(jobs.score, excluded.score)", rows)
+    conn.commit()
+    after = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    return after - before
+
+
+def pending(conn, everything=False):
+    where = "" if everything else "WHERE emailed=0"
+    return conn.execute(
+        f"SELECT key,company,title,location,area,url,score,source,first_seen "
+        f"FROM jobs {where} ORDER BY score DESC, first_seen DESC").fetchall()
+
+
+COLS = ["key", "source", "company", "title", "location", "area", "url", "score",
+        "posted", "first_seen", "last_seen", "emailed"]
+
+
+def export_json(conn, path):
+    """Write every listing to JSON. Sorted by key, so an unchanged run makes no diff."""
+    rows = conn.execute(f"SELECT {','.join(COLS)} FROM jobs ORDER BY key").fetchall()
+    out = {"generated": int(time.time()),
+           "count": len(rows),
+           "listings": [dict(zip(COLS, r)) for r in rows]}
+    if os.path.dirname(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    return len(rows)
+
+
+def import_json(conn, path):
+    """Reload listings saved by a previous run, so dedupe survives a clean machine."""
+    if not os.path.exists(path):
+        return 0
+    with open(path) as f:
+        data = json.load(f)
+    rows = [tuple(l.get(c, 0 if c in ("score", "posted", "first_seen", "last_seen",
+                                      "emailed") else "") for c in COLS)
+            for l in data.get("listings", [])]
+    conn.executemany(f"INSERT OR IGNORE INTO jobs({','.join(COLS)}) "
+                     f"VALUES({','.join('?' * len(COLS))})", rows)
+    conn.commit()
+    return len(rows)
+
+
+# ---------------------------------------------------------------- digest
+
+def digest(rows, everything=False):
+    n = len(rows)
+    label = "on file" if everything else "new"
+    subject = f"Internship Radar: {n} {label} network/infra internship{'s' if n != 1 else ''}"
+    by_area = {}
+    for r in rows:
+        by_area.setdefault(r[4], []).append(r)
+
+    esc = lambda s: (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    H = ["<!doctype html><meta charset='utf-8'>",
+         "<div style=\"font:15px/1.55 -apple-system,BlinkMacSystemFont,'Helvetica Neue',"
+         "Arial,sans-serif;color:#111;max-width:46em;margin:0 auto;padding:8px 4px\">",
+         f"<p style='margin:0 0 2px'>{n} {label} listing{'s' if n != 1 else ''} · "
+         f"{time.strftime('%b %-d, %Y at %-I:%M %p')}</p>"]
+    T = [f"{n} {label} listings - {time.strftime('%b %d, %Y %H:%M')}", ""]
+
+    for area in sorted(by_area, key=lambda a: -len(by_area[a])):
+        items = by_area[area]
+        H.append(f"<hr style='border:0;border-top:1px solid #ddd;margin:22px 0 14px'>")
+        H.append(f"<p style='margin:0 0 14px;color:#666'>{esc(area)} · {len(items)}</p>")
+        T.append(f"--- {area} ({len(items)}) ---")
+        for r in items:
+            _, company, title, loc, _, url, score, source, _ = r
+            star = "·" * score
+            H.append(
+                f"<p style='margin:0 0 13px'>"
+                f"<a href='{esc(url)}' style='color:#06c;text-decoration:none'>{esc(title)}</a><br>"
+                f"<span style='color:#444'>{esc(company)}</span>"
+                f"<span style='color:#888'> · {esc(loc) or 'location not stated'} · match {star}</span>"
+                f"</p>")
+            T.append(f"  {title}\n    {company} | {loc} | match {score}\n    {url}")
+        T.append("")
+
+    H.append("<hr style='border:0;border-top:1px solid #ddd;margin:22px 0 12px'>")
+    H.append("<p style='margin:0;color:#888;font-size:13px'>Internship Radar · "
+             "~/Documents/Internship Radar · runs hourly</p></div>")
+    return subject, "\n".join(H), "\n".join(T)
+
+
+def smtp_conf():
+    """smtp.json locally, else environment variables (GitHub Actions secrets)."""
+    if os.path.exists(SMTP_PATH):
+        with open(SMTP_PATH) as f:
+            return json.load(f)
+    user = os.environ.get("RADAR_SMTP_USER")
+    pw = os.environ.get("RADAR_SMTP_PASS")
+    to = os.environ.get("RADAR_DIGEST_TO")
+    if user and pw and to:
+        return {"host": os.environ.get("RADAR_SMTP_HOST", "smtp.gmail.com"),
+                "port": int(os.environ.get("RADAR_SMTP_PORT", 587)),
+                "user": user, "password": pw, "from": user, "to": to}
+    return None
+
+
+def send(subject, html, text):
+    """SMTP when configured, otherwise leave the digest on disk and open it."""
+    conf = smtp_conf()
+    if conf:
+        try:
+            s = conf
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = s["from"]
+            msg["To"] = s["to"]
+            msg.set_content(text)
+            msg.add_alternative(html, subtype="html")
+            with smtplib.SMTP(s.get("host", "smtp.gmail.com"), int(s.get("port", 587)),
+                              timeout=30) as srv:
+                srv.starttls()
+                srv.login(s["user"], s["password"])
+                srv.send_message(msg)
+            log(f"  emailed {s['to']}")
+            return True
+        except Exception as e:
+            log(f"  email failed ({type(e).__name__}: {str(e)[:90]}) - digest saved instead")
+    with open(DIGEST_PATH, "w") as f:
+        f.write(html)
+    if not conf:
+        log("  email not configured, so nothing was sent. Run:  radar.py --setup-email")
+    # Only steal focus when a person is watching. The hourly launchd run must never
+    # throw a browser window on screen; it leaves digest.html on disk and these rows
+    # stay unsent, so they all go out in the first email once SMTP is configured.
+    if sys.stdout.isatty():
+        subprocess.run(["/usr/bin/open", DIGEST_PATH], check=False)
+    return False
+
+
+# ---------------------------------------------------------------- launchd
+
+def install(quiet=False):
+    uid = os.getuid()
+    py = sys.executable
+    plist = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{LABEL}</string>
+  <key>ProgramArguments</key>
+  <array><string>{py}</string><string>{os.path.join(HERE, 'radar.py')}</string></array>
+  <key>WorkingDirectory</key><string>{HERE}</string>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>5</integer>
+  <key>StandardOutPath</key><string>{os.path.join(HERE, 'launchd.log')}</string>
+  <key>StandardErrorPath</key><string>{os.path.join(HERE, 'launchd.log')}</string>
+</dict>
+</plist>
+"""
+    os.makedirs(os.path.dirname(PLIST), exist_ok=True)
+    with open(PLIST, "w") as f:
+        f.write(plist)
+    subprocess.run(["/bin/launchctl", "bootout", f"gui/{uid}/{LABEL}"],
+                   capture_output=True, check=False)
+    r = subprocess.run(["/bin/launchctl", "bootstrap", f"gui/{uid}", PLIST],
+                       capture_output=True, text=True, check=False)
+    if not quiet:
+        if r.returncode == 0:
+            log("installed: runs every hour, and at login")
+        else:
+            log(f"launchctl said: {(r.stderr or r.stdout).strip()[:120]}")
+    return r.returncode == 0
+
+
+def setup_email():
+    print("\nEmail setup. Your password is never shown, stored only in smtp.json here,\n"
+          "and you type it yourself.\n")
+    print("For Gmail you need an App Password (not your normal one):")
+    print("  1. myaccount.google.com/security -> turn on 2-Step Verification")
+    print("  2. myaccount.google.com/apppasswords -> make one named 'Internship Radar'")
+    print("  3. paste the 16 characters below\n")
+    import getpass
+    addr = input("Send the digest TO which address? ").strip()
+    user = input("Gmail address to send FROM: ").strip()
+    if not addr or not user:
+        print("nothing entered, stopping")
+        return
+    pw = getpass.getpass("App Password (hidden): ").strip().replace(" ", "")
+    if not pw:
+        print("nothing entered, stopping")
+        return
+    with open(SMTP_PATH, "w") as f:
+        json.dump({"host": "smtp.gmail.com", "port": 587, "user": user,
+                   "password": pw, "from": user, "to": addr}, f, indent=2)
+    os.chmod(SMTP_PATH, 0o600)
+    print(f"\nsaved {SMTP_PATH} (readable only by you)")
+    print("sending a test message...")
+    ok = send("Internship Radar: email working",
+              "<p style=\"font:15px -apple-system,sans-serif\">Email delivery works. "
+              "Digests will arrive here.</p>", "Email delivery works.")
+    print("test sent" if ok else "test did not send, see the message above")
+
+
+def status():
+    conn = db()
+    total = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+    unsent = conn.execute("SELECT COUNT(*) FROM jobs WHERE emailed=0").fetchone()[0]
+    boards = conn.execute("SELECT COUNT(*) FROM boards").fetchone()[0]
+    last = conn.execute("SELECT ts,seen,kept,fresh FROM runs ORDER BY ts DESC LIMIT 1").fetchone()
+    print(f"\nInternship Radar")
+    print(f"  listings on file   {total}")
+    print(f"  not yet emailed    {unsent}")
+    print(f"  boards known       {boards}")
+    if last:
+        print(f"  last run           {time.strftime('%b %d %H:%M', time.localtime(last[0]))} "
+              f"({last[1]} scanned, {last[2]} matched, {last[3]} new)")
+    else:
+        print("  last run           never")
+    print(f"  email              {'configured' if os.path.exists(SMTP_PATH) else 'NOT set up -> radar.py --setup-email'}")
+    r = subprocess.run(["/bin/launchctl", "print", f"gui/{os.getuid()}/{LABEL}"],
+                       capture_output=True, text=True, check=False)
+    print(f"  hourly schedule    {'loaded' if r.returncode == 0 else 'NOT loaded -> radar.py --install'}")
+    print(f"  top matches        {min(5, total)} shown by: radar.py --all\n")
+    for row in conn.execute("SELECT company,title,area,score FROM jobs "
+                            "ORDER BY score DESC, first_seen DESC LIMIT 5"):
+        print(f"    [{row[3]}] {row[0]} - {row[1][:52]} ({row[2]})")
+    print()
+
+
+
+# ---------------------------------------------------------------- self check
+
+def selfcheck():
+    """Every case here is one the filter actually got wrong at some point."""
+    conf = cfg()
+    M = {"veto": matcher(conf["veto"]),
+         "roles": {w: matcher(t) for w, t in conf["role_scores"].items()}}
+    fails = []
+
+    def area(locs, expect, why):
+        got = area_of(locs if isinstance(locs, list) else [locs], conf)
+        if got != expect:
+            fails.append(f"area {locs!r}: wanted {expect!r}, got {got!r}  ({why})")
+
+    def score(title, lo, hi, why):
+        got = score_of(title, conf, M)
+        ok = (got is None and lo is None) or (got is not None and lo is not None and lo <= got <= hi)
+        if not ok:
+            fails.append(f"score {title!r}: wanted {lo}..{hi}, got {got}  ({why})")
+
+    # --- areas
+    area("Rosemont, IL", "Chicagoland", "state code")
+    area("San Jose, CA", "California", "state code")
+    area("US, CA, Santa Clara", "California", "Workday puts the state in the middle")
+    area("Indianapolis, IN", "Indiana", "state code")
+    area("Tampa, Florida", "Florida", "full state name")
+    area("Aurora, CO, San Antonio, TX", "Elsewhere in the US", "not Chicagoland, but still US")
+    area("Austin, TX", "Elsewhere in the US", "widened 2026-11-23, relocates for internships")
+    area("Remote - Austin, TX", "Remote", "remote wins over the catch-all")
+    area("Seattle, WA", "Elsewhere in the US", "catch-all")
+    area("Chicago", "Chicagoland", "city with no state given")
+    area("Remote - US", "Remote", "remote wording")
+    area("5 Locations", "US-wide (area not stated)", "Workday placeholder")
+    area("Ottawa, ON, Canada", None, "foreign")
+    area("Bengaluru, India", None, "foreign")
+    area("Hanover, MD | Herndon, VA", "Elsewhere in the US", "catch-all")
+
+    # --- roles
+    score("Network Engineer Intern", 3, 8, "core target")
+    score("Unified Communications Technology Intern", 3, 8, "core target")
+    score("Computer Network Operations Developer Intern", 3, 8, "core target")
+    score("IT Support Intern", 2, 8, "IT ops, in scope")
+    score("Unix/Linux Systems Engineer Co-op", 2, 8, "sysadmin, in scope")
+    score("Software Engineering Intern - C++ - Unix", 0, 1, "software that merely says Unix")
+    score("Systems Engineer Intern", 0, 1, "too vague on its own")
+    score("Machine Learning Intern", None, None, "vetoed")
+    score("AI Infrastructure Engineer Intern", None, None, "vetoed")
+    score("Optical Systems Engineer Intern", None, None, "vetoed")
+    score("Backend Engineer Intern - Infrastructure", None, None, "vetoed")
+    score("Data Platform Engineering Intern", None, None, "vetoed")
+    score("Product Management MBA Intern - Data Center GPU", None, None, "vetoed")
+    score("SkillBridge - Data Center Technician - Trainee", None, None, "military programme")
+    score("Marketing Intern", None, None, "vetoed")
+
+    # --- internship gate and dedupe
+    if INTERN.search("Senior Network Engineer"):
+        fails.append("INTERN matched a senior role")
+    if not INTERN.search("Network Engineering Co-Op"):
+        fails.append("INTERN missed a co-op")
+    if key_of({"company": "KLA Corporation", "title": "Unix Intern"}, "California") != \
+       key_of({"company": "KLA", "title": "Unix  Intern"}, "California"):
+        fails.append("dedupe did not collapse a mirrored Workday posting")
+
+    for f in fails:
+        print("  FAIL " + f)
+    print(f"\nselfcheck: {'all passed' if not fails else str(len(fails)) + ' failed'}")
+    return 1 if fails else 0
+
+
+# ---------------------------------------------------------------- main
+
+def run(dry=False, everything=False):
+    conf = cfg()
+    conn = db()
+    # heals a missing schedule, but only on a Mac. On a CI runner there is no launchctl.
+    if sys.platform == "darwin" and not os.environ.get("RADAR_CI") \
+            and not os.path.exists(PLIST) and not dry:
+        install(quiet=True)
+
+    t0 = time.time()
+    feed = fetch_feed(conf)
+    log(f"feed: {len(feed)} listings")
+    learned = harvest(conn, feed)
+    boards = fetch_boards(conf)
+    log(f"boards: {len(boards)} listings from {sum(len(v) for v in conf['boards'].values())} employers")
+
+    rows = keep(feed + boards, conf)
+    fresh = save(conn, rows)
+    log(f"matched {len(rows)}, {fresh} new ({learned} board slugs known)")
+    conn.execute("INSERT INTO runs(ts,seen,kept,fresh,note) VALUES(?,?,?,?,?)",
+                 (int(t0), len(feed) + len(boards), len(rows), fresh,
+                  f"{time.time() - t0:.1f}s"))
+    conn.commit()
+
+    todo = pending(conn, everything)
+    if dry:
+        subject, _, text = digest(todo, everything)
+        print("\n" + subject + "\n")
+        print(text[:6000])
+        return
+    if not todo:
+        log("nothing new")
+        return
+    subject, html, text = digest(todo, everything)
+    if send(subject, html, text) and not everything:
+        conn.execute("UPDATE jobs SET emailed=1 WHERE emailed=0")
+        conn.commit()
+
+
+def main():
+    argv = sys.argv[1:]
+    a = set(argv)
+
+    def val(flag, default):
+        i = argv.index(flag)
+        return argv[i + 1] if i + 1 < len(argv) else default
+
+    if "--import" in a:
+        conn = db()
+        n = import_json(conn, val("--import", "docs/data.json"))
+        return log(f"imported {n} listings")
+    if "--export" in a:
+        conn = db()
+        path = val("--export", "docs/data.json")
+        return log(f"exported {export_json(conn, path)} listings to {path}")
+    if "--setup-email" in a:
+        return setup_email()
+    if "--install" in a:
+        return install()
+    if "--check" in a:
+        return sys.exit(selfcheck())
+    if "--status" in a:
+        return status()
+    if "--digest" in a:
+        conn = db()
+        subject, html, _ = digest(pending(conn, True), True)
+        with open(DIGEST_PATH, "w") as f:
+            f.write(html)
+        return subprocess.run(["/usr/bin/open", DIGEST_PATH], check=False)
+    run(dry="--dry" in a, everything="--all" in a)
+
+
+if __name__ == "__main__":
+    main()
