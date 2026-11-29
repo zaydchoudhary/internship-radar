@@ -359,15 +359,36 @@ def key_of(r, area):
     return hashlib.sha1(base.encode()).hexdigest()[:16]
 
 
+def cutoff(conf):
+    """Epoch second a posting must be newer than, or 0 when max_age_days is unset."""
+    days = conf.get("max_age_days", 0)
+    return int(time.time()) - int(days) * 86400 if days else 0
+
+
+def prune(conn, conf):
+    """Drop stored rows that have aged past the cutoff since they were first saved."""
+    before = cutoff(conf)
+    if not before:
+        return 0
+    n = conn.execute("DELETE FROM jobs WHERE posted > 0 AND posted < ?", (before,)).rowcount
+    conn.commit()
+    return n
+
+
 def keep(records, conf):
     """Filter and score. Returns rows ready for the database."""
     M = {"veto": matcher(conf["veto"]),
          "roles": {w: matcher(terms) for w, terms in conf["role_scores"].items()}}
     min_score = conf.get("min_score", 2)
     boost = {c.lower() for c in conf.get("boost_companies", [])}
+    stale_before = cutoff(conf)
     seen = {}
     for r in records:
         if not r["active"] or not r["title"] or not r["url"]:
+            continue
+        # Too old to be worth his time. A posting with NO date is kept: several pinned
+        # boards never supply one, and a missing date is not evidence of staleness.
+        if stale_before and r["posted"] and r["posted"] < stale_before:
             continue
         if not INTERN.search(r["title"]):
             continue
@@ -688,6 +709,22 @@ def selfcheck():
        key_of({"company": "KLA", "title": "Unix  Intern"}, "California"):
         fails.append("dedupe did not collapse a mirrored Workday posting")
 
+    # --- freshness
+    day = 86400
+    old_conf = dict(conf, max_age_days=60)
+    def r(posted):
+        return rec("feed", "Acme", "Network Engineer Intern", ["Chicago, IL"],
+                   "https://x/1", posted, True)
+    now = int(time.time())
+    if keep([r(now - 10 * day)], old_conf) == []:
+        fails.append("a 10-day-old posting was aged out at max_age_days 60")
+    if keep([r(now - 200 * day)], old_conf) != []:
+        fails.append("a 200-day-old posting survived max_age_days 60")
+    if keep([r(0)], old_conf) == []:
+        fails.append("a posting with no date was dropped; boards often supply none")
+    if keep([r(now - 200 * day)], dict(conf, max_age_days=0)) == []:
+        fails.append("max_age_days 0 should switch the age filter off")
+
     for f in fails:
         print("  FAIL " + f)
     print(f"\nselfcheck: {'all passed' if not fails else str(len(fails)) + ' failed'}")
@@ -713,7 +750,9 @@ def run(dry=False, everything=False):
 
     rows = keep(feed + boards, conf)
     fresh = save(conn, rows)
-    log(f"matched {len(rows)}, {fresh} new ({learned} board slugs known)")
+    dropped = prune(conn, conf)
+    log(f"matched {len(rows)}, {fresh} new, {dropped} aged out "
+        f"({learned} board slugs known)")
     conn.execute("INSERT INTO runs(ts,seen,kept,fresh,note) VALUES(?,?,?,?,?)",
                  (int(t0), len(feed) + len(boards), len(rows), fresh,
                   f"{time.time() - t0:.1f}s"))
