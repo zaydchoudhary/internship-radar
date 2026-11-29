@@ -33,6 +33,9 @@ DIGEST_PATH = os.path.join(HERE, "digest.html")
 LOG_PATH = os.path.join(HERE, "radar.log")
 LABEL = "local.internship-radar"
 PLIST = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
+# touch this to retire the Mac schedule for good: it stops the self-heal below from
+# quietly reinstalling the agent the next time anyone runs radar.py by hand.
+RETIRED = os.path.join(HERE, "retired")
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
@@ -698,7 +701,7 @@ def run(dry=False, everything=False):
     conn = db()
     # heals a missing schedule, but only on a Mac. On a CI runner there is no launchctl.
     if sys.platform == "darwin" and not os.environ.get("RADAR_CI") \
-            and not os.path.exists(PLIST) and not dry:
+            and not os.path.exists(PLIST) and not os.path.exists(RETIRED) and not dry:
         install(quiet=True)
 
     t0 = time.time()
