@@ -1,6 +1,6 @@
 {
- "count": 4,
- "generated": 1795995858,
+ "count": 5,
+ "generated": 1795996662,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -15,6 +15,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 AI Engineering Internship - Site Reliability & Automation",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Atlanta-Georgia/Summer-2027-AI-Engineering-Internship---Site-Reliability---Automation_REQ383239"
+  },
+  {
+   "area": "US-wide (area not stated)",
+   "company": "Wilbur-Ellis",
+   "emailed": 1,
+   "first_seen": 1795996662,
+   "key": "787678581d6f5b4c",
+   "last_seen": 1795996662,
+   "location": "6 Locations",
+   "posted": 0,
+   "score": 2,
+   "source": "workday:wilburellis",
+   "title": "IT Intern (CA, CO, MI, OR, TX, WA)",
+   "url": "https://wilburellis.wd12.myworkdayjobs.com/wilbur-ellis/job/Home-Office-Colorado-United-States/IT-Intern--CA--CO--MI--OR--TX--WA-_R1881"
   },
   {
    "area": "Elsewhere in the US",
