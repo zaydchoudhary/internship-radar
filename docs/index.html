@@ -112,7 +112,14 @@ function render() {
       <a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>${fresh}
       <div class="meta"><span class="co">${esc(j.company)}</span> · ${esc(bits.join(" · "))}</div>
     </div>`;
-  }).join("") : `<p class="empty">Nothing matches that. Try clearing the search or widening the match.</p>`;
+  }).join("") : LISTINGS.length
+    ? `<p class="empty">Nothing matches that. Try clearing the search or widening the match.</p>`
+    // The radar keeps only postings opened in the last day, and most days nothing in this
+    // niche opens. An empty page is the normal result, not a broken one; say so plainly,
+    // otherwise it reads as a failure.
+    : `<p class="empty">No internships opened in the last day.<br>
+         That is normal — this page shows only postings from the past 24 hours,
+         and it is rechecked every hour.</p>`;
 
   const fresh = LISTINGS.filter(j => j.first_seen > dayAgo).length;
   const hours = (Date.now() / 1000 - GENERATED) / 3600;
