@@ -457,6 +457,28 @@ def cutoff(conf):
     return int(time.time()) - int(days) * 86400 if days else 0
 
 
+def fresh_enough(posted, before):
+    """A posting is in scope if it is new enough, or if nobody will say when it opened."""
+    return not before or not posted or posted >= before
+
+
+def learn_dates(conn, rows):
+    """Teach stored rows a posted date they were saved without.
+
+    This has to happen before the age filter, not after. Rows saved back when the board
+    fetchers returned no date sit at posted=0, and prune() will not touch those -- so if
+    the stale ones were filtered out before save() ever saw them, they could never learn
+    their real date and would stay on the site forever.
+    """
+    pairs = [(r[8], r[0]) for r in rows if r[8]]
+    if not pairs:
+        return 0
+    n = conn.executemany(
+        "UPDATE jobs SET posted=? WHERE key=? AND posted=0", pairs).rowcount
+    conn.commit()
+    return n
+
+
 def prune(conn, conf):
     """Drop stored rows that have aged past the cutoff since they were first saved."""
     before = cutoff(conf)
@@ -473,14 +495,9 @@ def keep(records, conf):
          "roles": {w: matcher(terms) for w, terms in conf["role_scores"].items()}}
     min_score = conf.get("min_score", 2)
     boost = {c.lower() for c in conf.get("boost_companies", [])}
-    stale_before = cutoff(conf)
     seen = {}
     for r in records:
         if not r["active"] or not r["title"] or not r["url"]:
-            continue
-        # Too old to be worth his time. A posting with NO date is kept: several pinned
-        # boards never supply one, and a missing date is not evidence of staleness.
-        if stale_before and r["posted"] and r["posted"] < stale_before:
             continue
         if not INTERN.search(r["title"]):
             continue
@@ -806,19 +823,22 @@ def selfcheck():
 
     # --- freshness
     day = 86400
-    old_conf = dict(conf, max_age_days=60)
-    def r(posted):
-        return rec("feed", "Acme", "Network Engineer Intern", ["Chicago, IL"],
-                   "https://x/1", posted, True)
     now = int(time.time())
-    if keep([r(now - 10 * day)], old_conf) == []:
-        fails.append("a 10-day-old posting was aged out at max_age_days 60")
-    if keep([r(now - 200 * day)], old_conf) != []:
-        fails.append("a 200-day-old posting survived max_age_days 60")
-    if keep([r(0)], old_conf) == []:
-        fails.append("a posting with no date was dropped; boards often supply none")
-    if keep([r(now - 200 * day)], dict(conf, max_age_days=0)) == []:
+    before = cutoff(dict(conf, max_age_days=1))
+    def fresh(posted, want, why):
+        if fresh_enough(posted, before) != want:
+            fails.append(f"fresh_enough({posted}) wanted {want}  ({why})")
+    fresh(now - 2 * 3600, True, "posted two hours ago")
+    fresh(wd_ts("Posted Today"), True, "Workday same-day posting")
+    fresh(now - 10 * day, False, "ten days old at a one-day window")
+    fresh(0, True, "no date at all is not evidence of staleness")
+    if not fresh_enough(now - 200 * day, cutoff(dict(conf, max_age_days=0))):
         fails.append("max_age_days 0 should switch the age filter off")
+    # keep() must NOT filter by age: run() needs the stale rows to teach stored
+    # ones their date before they are dropped.
+    if keep([rec("feed", "Acme", "Network Engineer Intern", ["Chicago, IL"],
+                 "https://x/1", now - 200 * day, True)], conf) == []:
+        fails.append("keep() dropped an old posting; run() must see it to date-stamp rows")
 
     # --- posting dates from the boards
     def ts(label, got, want, why):
@@ -866,10 +886,13 @@ def run(dry=False, everything=False):
     log(f"boards: {len(boards)} listings")
 
     rows = keep(feed + boards, conf)
-    fresh = save(conn, rows)
+    dated = learn_dates(conn, rows)
+    before = cutoff(conf)
+    current = [r for r in rows if fresh_enough(r[8], before)]
+    fresh = save(conn, current)
     dropped = prune(conn, conf)
-    log(f"matched {len(rows)}, {fresh} new, {dropped} aged out "
-        f"({learned} board slugs known)")
+    log(f"matched {len(rows)}, {len(current)} current, {fresh} new, {dropped} aged out, "
+        f"{dated} dated late ({learned} board slugs known)")
     conn.execute("INSERT INTO runs(ts,seen,kept,fresh,note) VALUES(?,?,?,?,?)",
                  (int(t0), len(feed) + len(boards), len(rows), fresh,
                   f"{time.time() - t0:.1f}s"))
