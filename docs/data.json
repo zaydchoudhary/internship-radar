@@ -1,6 +1,6 @@
 {
- "count": 5,
- "generated": 1795996662,
+ "count": 3,
+ "generated": 1795996935,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -22,41 +22,13 @@
    "emailed": 1,
    "first_seen": 1795996662,
    "key": "787678581d6f5b4c",
-   "last_seen": 1795996662,
+   "last_seen": 1795996935,
    "location": "6 Locations",
    "posted": 0,
    "score": 2,
    "source": "workday:wilburellis",
    "title": "IT Intern (CA, CO, MI, OR, TX, WA)",
    "url": "https://wilburellis.wd12.myworkdayjobs.com/wilbur-ellis/job/Home-Office-Colorado-United-States/IT-Intern--CA--CO--MI--OR--TX--WA-_R1881"
-  },
-  {
-   "area": "Elsewhere in the US",
-   "company": "Cisco",
-   "emailed": 1,
-   "first_seen": 1795635787,
-   "key": "78e7e456d790b30c",
-   "last_seen": 1795995858,
-   "location": "RTP, North Carolina, US",
-   "posted": 0,
-   "score": 2,
-   "source": "workday:cisco",
-   "title": "Security Engineer I (Intern) - United States",
-   "url": "https://cisco.wd5.myworkdayjobs.com/cisco_careers/job/RTP-North-Carolina-US/Security-Engineer-I--Intern----United-States_2025885"
-  },
-  {
-   "area": "Elsewhere in the US",
-   "company": "T-Mobile",
-   "emailed": 1,
-   "first_seen": 1795482205,
-   "key": "8c165c4764b618cc",
-   "last_seen": 1795995858,
-   "location": "Atlanta, Georgia",
-   "posted": 0,
-   "score": 6,
-   "source": "workday:tmobile",
-   "title": "Summer 2027 Database Platform Engineering Site Reliability Engineering | SRE| Internship",
-   "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Atlanta-Georgia/Summer-2027-Database-Platform-Engineering-Site-Reliability-Engineering---SRE--Internship_REQ380920"
   },
   {
    "area": "Elsewhere in the US",
