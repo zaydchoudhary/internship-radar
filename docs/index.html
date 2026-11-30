@@ -43,6 +43,10 @@
   .job a:hover { text-decoration: underline; }
   .meta { color: var(--soft); font-size: .875rem; margin-top: .2rem; }
   .co { color: var(--ink); }
+  /* Secondary to the posting itself: smaller, quieter, and only underlined on hover. */
+  .hunt { margin-top: .3rem; display: flex; flex-wrap: wrap; gap: .1rem .9rem; }
+  .hunt a { font-size: .8rem; font-weight: 400; color: var(--soft); }
+  .hunt a:hover { color: var(--link); }
   .new { color: var(--fresh); }
   .empty, footer { color: var(--soft); font-size: .9rem; }
   .empty { padding: 2.5rem 0; }
@@ -77,7 +81,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let LISTINGS = [], GENERATED = 0;
+let LISTINGS = [], GENERATED = 0, ANGLES = [""], TITLES = "";
 
 const ago = secs => {
   if (!secs) return "";
@@ -89,6 +93,14 @@ const ago = secs => {
 };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// LinkedIn is never fetched by this site or by the scraper: it needs a logged-in session
+// and bans automated reading. These are links you click.
+function recruiterUrl(company, angle) {
+  const q = `"${company}" ${TITLES}` + (angle ? " " + angle : "");
+  return "https://www.linkedin.com/search/results/people/?keywords=" +
+         encodeURIComponent(q) + "&network=%5B%22F%22%2C%22S%22%5D";
+}
 
 function render() {
   const q = $("q").value.trim().toLowerCase();
@@ -111,6 +123,7 @@ function render() {
     return `<div class="job">
       <a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>${fresh}
       <div class="meta"><span class="co">${esc(j.company)}</span> · ${esc(bits.join(" · "))}</div>
+      <div class="hunt">${ANGLES.map(a => `<a href="${esc(recruiterUrl(j.company, a))}" target="_blank" rel="noopener">${esc(a ? "+ " + a : "find recruiters")}</a>`).join("")}</div>
     </div>`;
   }).join("") : LISTINGS.length
     ? `<p class="empty">Nothing matches that. Try clearing the search or widening the match.</p>`
@@ -133,6 +146,8 @@ fetch("data.json?t=" + Date.now())
   .then(d => {
     LISTINGS = d.listings || [];
     GENERATED = d.generated || 0;
+    ANGLES = d.recruiter_angles || [""];
+    TITLES = d.recruiter_titles || '("university recruiter" OR "campus recruiter")';
     const areas = [...new Set(LISTINGS.map(j => j.area))].sort();
     $("area").insertAdjacentHTML("beforeend",
       areas.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join(""));

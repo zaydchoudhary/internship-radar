@@ -2,6 +2,8 @@
   "_comment": "Tuning lives here, not in the code. Edit, save, next run picks it up.",
   "min_score": 2,
   "max_age_days": 1,
+ "_recruiter_angles": "Extra words for the LinkedIn recruiter search shown on each listing. \"\" is a plain search. The email shows only the first, the site shows all. Forking this? Put your own school here.",
+ "recruiter_angles": ["", "Purdue", "Alpha Kappa Psi"],
   "workers": 12,
   "board_sample": 300,
   "feeds": [

@@ -22,7 +22,7 @@ Usage
   radar.py --export FILE   write every listing to JSON (the website's data)
 """
 import datetime, json, os, re, sqlite3, sys, time, hashlib, smtplib, subprocess
-import urllib.request, urllib.error
+import urllib.request, urllib.error, urllib.parse
 import concurrent.futures as futures
 from email.message import EmailMessage
 
@@ -552,6 +552,8 @@ def export_json(conn, path):
     rows = conn.execute(f"SELECT {','.join(COLS)} FROM jobs ORDER BY key").fetchall()
     out = {"generated": int(time.time()),
            "count": len(rows),
+           "recruiter_angles": recruiter_angles(cfg()),
+           "recruiter_titles": RECRUITER_TITLES,
            "listings": [dict(zip(COLS, r)) for r in rows]}
     if os.path.dirname(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -577,6 +579,25 @@ def import_json(conn, path):
 
 # ---------------------------------------------------------------- digest
 
+RECRUITER_TITLES = '("university recruiter" OR "early career recruiter" OR "campus recruiter")'
+
+
+def recruiter_url(company, angle=""):
+    """A LinkedIn people search for recruiters at one company, 1st and 2nd degree only.
+
+    LinkedIn is never fetched: it needs a logged-in session and bans automated reading.
+    These stay links a person clicks. Do not turn this into a scraper.
+    """
+    q = f'"{company}" {RECRUITER_TITLES}' + (f" {angle}" if angle else "")
+    return ("https://www.linkedin.com/search/results/people/?keywords="
+            + urllib.parse.quote(q) + "&network=%5B%22F%22%2C%22S%22%5D")
+
+
+def recruiter_angles(conf):
+    """Extra words to narrow a recruiter search, e.g. a school. [""] is a plain search."""
+    return conf.get("recruiter_angles") or [""]
+
+
 def digest(rows, everything=False):
     n = len(rows)
     label = "on file" if everything else "new"
@@ -585,6 +606,7 @@ def digest(rows, everything=False):
     for r in rows:
         by_area.setdefault(r[4], []).append(r)
 
+    angles = recruiter_angles(cfg())
     esc = lambda s: (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
     H = ["<!doctype html><meta charset='utf-8'>",
          "<div style=\"font:15px/1.55 -apple-system,BlinkMacSystemFont,'Helvetica Neue',"
@@ -606,6 +628,9 @@ def digest(rows, everything=False):
                 f"<a href='{esc(url)}' style='color:#06c;text-decoration:none'>{esc(title)}</a><br>"
                 f"<span style='color:#444'>{esc(company)}</span>"
                 f"<span style='color:#888'> · {esc(loc) or 'location not stated'} · match {star}</span>"
+                # one link, not the whole angle set: the digest stays short enough to scan
+                f" <a href='{esc(recruiter_url(company, angles[0]))}' "
+                f"style='color:#06c;text-decoration:none'>recruiters</a>"
                 f"</p>")
             T.append(f"  {title}\n    {company} | {loc} | match {score}\n    {url}")
         T.append("")
@@ -760,6 +785,20 @@ def status():
 
 # ---------------------------------------------------------------- self check
 
+def check_recruiter():
+    """The search URL is built right and the digest stays to one link per listing."""
+    u = recruiter_url("Acme Systems", "Purdue")
+    assert "%22Acme%20Systems%22" in u, u            # the name is quoted, so it matches as a phrase
+    assert u.endswith("%5B%22F%22%2C%22S%22%5D"), u  # 1st and 2nd degree only
+    assert "Purdue" in u and "university%20recruiter" in u, u
+    assert "&" not in recruiter_url("A&B Corp").split("keywords=")[1].split("&network")[0], "ampersand must be encoded"
+    assert recruiter_angles({}) == [""] and recruiter_angles({"recruiter_angles": ["X"]}) == ["X"]
+    row = (0, "Acme", "Net Intern", "Chicago, IL", "Chicagoland (IL)", "http://x", 3, "feed", 0)
+    _, h, _ = digest([row])
+    assert h.count("linkedin.com/search") == 1, "one recruiter link per listing, not one per angle"
+    return 5
+
+
 def selfcheck():
     """Every case here is one the filter actually got wrong at some point."""
     conf = cfg()
@@ -861,6 +900,11 @@ def selfcheck():
                  "https://x/1", wd_ts("Posted Today"), True)],
             dict(conf, max_age_days=1)) == []:
         fails.append("a Workday posting marked Posted Today was aged out at max_age_days 1")
+
+    try:
+        check_recruiter()
+    except AssertionError as e:
+        fails.append(f"recruiter search: {e}")
 
     for f in fails:
         print("  FAIL " + f)
