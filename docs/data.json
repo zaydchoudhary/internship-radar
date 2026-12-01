@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1796052898,
+ "count": 5,
+ "generated": 1796108065,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -17,12 +17,26 @@
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Atlanta-Georgia/Summer-2027-AI-Engineering-Internship---Site-Reliability---Automation_REQ383239"
   },
   {
+   "area": "Elsewhere in the US",
+   "company": "TruStage",
+   "emailed": 1,
+   "first_seen": 1796108064,
+   "key": "6746377f0a18eaf3",
+   "last_seen": 1796108064,
+   "location": "Madison, WI",
+   "posted": 1796083200,
+   "score": 2,
+   "source": "workday:trustage",
+   "title": "Information Technology - Technology Compliance Internship (Hybrid - Madison WI)",
+   "url": "https://trustage.wd1.myworkdayjobs.com/TruStage/job/Madison-WI/Information-Technology---Technology-Compliance-Internship--Hybrid---Madison-WI-_R-012375"
+  },
+  {
    "area": "US-wide (area not stated)",
    "company": "Wilbur-Ellis",
    "emailed": 1,
    "first_seen": 1795996662,
    "key": "787678581d6f5b4c",
-   "last_seen": 1796052897,
+   "last_seen": 1796108064,
    "location": "6 Locations",
    "posted": 0,
    "score": 2,
@@ -43,6 +57,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
+  },
+  {
+   "area": "Elsewhere in the US",
+   "company": "TruStage",
+   "emailed": 1,
+   "first_seen": 1796108064,
+   "key": "fef4c58950e41f49",
+   "last_seen": 1796108064,
+   "location": "Madison, WI",
+   "posted": 1796083200,
+   "score": 2,
+   "source": "workday:trustage",
+   "title": "Information Technology - Application Development Internship (hybrid)",
+   "url": "https://trustage.wd1.myworkdayjobs.com/TruStage/job/Madison-WI/Enterprise-Information---Technology-Internship--Hybrid-_R-012155"
   }
  ],
  "recruiter_angles": [
