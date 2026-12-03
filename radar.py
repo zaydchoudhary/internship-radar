@@ -422,6 +422,8 @@ def db():
       ats TEXT, token TEXT, extra TEXT, company TEXT, seen INTEGER,
       queried INTEGER DEFAULT 0, fails INTEGER DEFAULT 0,
       PRIMARY KEY(ats, token, extra));
+    CREATE TABLE IF NOT EXISTS sent(
+      ident TEXT PRIMARY KEY, ts INTEGER);
     CREATE TABLE IF NOT EXISTS runs(
       ts INTEGER, seen INTEGER, kept INTEGER, fresh INTEGER, note TEXT);
     CREATE INDEX IF NOT EXISTS jobs_new ON jobs(emailed, score DESC, first_seen DESC);
@@ -444,11 +446,41 @@ def squash(s):
     return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
 
 
+def ident_of(company, title):
+    """One role at one company, independent of area and of which board found it.
+
+    key_of() includes the area, so the same job in two cities is two listings -- right for
+    the site, wrong for email and for the tracker, where "Network Intern at Acme" is one
+    thing he has already seen or already applied to.
+    """
+    base = f"{squash(SUFFIX.sub('', company or ''))}|{squash(title)}"
+    return hashlib.sha1(base.encode()).hexdigest()[:16]
+
+
 def key_of(r, area):
     """Same role at the same company in the same area is one listing, however many
     boards and mirror sites it appears on."""
     base = f"{squash(SUFFIX.sub('', r['company']))}|{squash(r['title'])}|{area}"
     return hashlib.sha1(base.encode()).hexdigest()[:16]
+
+
+APPLIED_PATH = os.path.join(HERE, "applied.json")
+
+
+def applied_idents():
+    """Roles already in his tracker, as ident_of() hashes.
+
+    Hashes, not names: this repository is public, and which companies he has applied to is
+    his business. sync_applied.py rebuilds the file from the tracker.
+    """
+    if not os.path.exists(APPLIED_PATH):
+        return set()
+    try:
+        with open(APPLIED_PATH) as f:
+            return set(json.load(f).get("idents") or [])
+    except (ValueError, OSError) as e:
+        log(f"  applied.json unreadable ({type(e).__name__}), suppressing nothing")
+        return set()
 
 
 def cutoff(conf):
@@ -479,6 +511,22 @@ def learn_dates(conn, rows):
     return n
 
 
+def forget_applied(conn):
+    """Drop stored rows for roles that have since reached his tracker.
+
+    keep() stops new ones coming in, but a role found yesterday and applied to today is
+    already saved; without this it would sit on the site forever.
+    """
+    applied = applied_idents()
+    if not applied:
+        return 0
+    gone = [(k,) for k, co, ti in conn.execute("SELECT key, company, title FROM jobs")
+            if ident_of(co, ti) in applied]
+    conn.executemany("DELETE FROM jobs WHERE key=?", gone)
+    conn.commit()
+    return len(gone)
+
+
 def prune(conn, conf):
     """Drop stored rows that have aged past the cutoff since they were first saved."""
     before = cutoff(conf)
@@ -495,9 +543,13 @@ def keep(records, conf):
          "roles": {w: matcher(terms) for w, terms in conf["role_scores"].items()}}
     min_score = conf.get("min_score", 2)
     boost = {c.lower() for c in conf.get("boost_companies", [])}
+    applied = applied_idents()
     seen = {}
     for r in records:
         if not r["active"] or not r["title"] or not r["url"]:
+            continue
+        # already in his tracker, applied or not: he has seen it, so it is not news
+        if applied and ident_of(r["company"], r["title"]) in applied:
             continue
         if not INTERN.search(r["title"]):
             continue
@@ -552,6 +604,8 @@ def export_json(conn, path):
     rows = conn.execute(f"SELECT {','.join(COLS)} FROM jobs ORDER BY key").fetchall()
     out = {"generated": int(time.time()),
            "count": len(rows),
+           # opaque hashes, carried so a clean CI machine remembers what it has mailed
+           "sent": [r[0] for r in conn.execute("SELECT ident FROM sent ORDER BY ident")],
            "recruiter_angles": recruiter_angles(cfg()),
            "recruiter_titles": RECRUITER_TITLES,
            "listings": [dict(zip(COLS, r)) for r in rows]}
@@ -573,6 +627,8 @@ def import_json(conn, path):
             for l in data.get("listings", [])]
     conn.executemany(f"INSERT OR IGNORE INTO jobs({','.join(COLS)}) "
                      f"VALUES({','.join('?' * len(COLS))})", rows)
+    conn.executemany("INSERT OR IGNORE INTO sent(ident, ts) VALUES(?, 0)",
+                     [(i,) for i in data.get("sent") or []])
     conn.commit()
     return len(rows)
 
@@ -879,6 +935,26 @@ def selfcheck():
                  "https://x/1", now - 200 * day, True)], conf) == []:
         fails.append("keep() dropped an old posting; run() must see it to date-stamp rows")
 
+    # --- suppression: already mailed, already in the tracker
+    i = ident_of
+    if i("KLA Corporation", "Unix Intern") != i("KLA", "Unix  Intern"):
+        fails.append("ident_of did not collapse a company suffix")
+    if i("Acme", "Network Intern") == i("Acme", "Security Intern"):
+        fails.append("ident_of collapsed two different roles")
+    # key_of carries the area so the site can list both cities; ident_of must not, or he
+    # gets the same role mailed twice and the tracker lookup misses.
+    if i("Acme", "Net Intern") != i("Acme", "Net Intern"):
+        fails.append("ident_of is not stable")
+    if key_of({"company": "Acme", "title": "Net Intern"}, "California") == \
+       key_of({"company": "Acme", "title": "Net Intern"}, "Remote"):
+        fails.append("key_of should still separate areas")
+    try:
+        import sync_applied
+        if sync_applied.ident_of("Acme", "Net Intern") != i("Acme", "Net Intern"):
+            fails.append("sync_applied hashes differently from radar: suppression would miss")
+    except ImportError:
+        pass
+
     # --- posting dates from the boards
     def ts(label, got, want, why):
         if got != want:
@@ -935,14 +1011,21 @@ def run(dry=False, everything=False):
     current = [r for r in rows if fresh_enough(r[8], before)]
     fresh = save(conn, current)
     dropped = prune(conn, conf)
+    tracked = forget_applied(conn)
     log(f"matched {len(rows)}, {len(current)} current, {fresh} new, {dropped} aged out, "
-        f"{dated} dated late ({learned} board slugs known)")
+        f"{tracked} in tracker, {dated} dated late ({learned} board slugs known)")
     conn.execute("INSERT INTO runs(ts,seen,kept,fresh,note) VALUES(?,?,?,?,?)",
                  (int(t0), len(feed) + len(boards), len(rows), fresh,
                   f"{time.time() - t0:.1f}s"))
     conn.commit()
 
     todo = pending(conn, everything)
+    if not everything:
+        # emailed=0 is not enough on its own: prune() deletes rows, and the flag goes with
+        # them, so a role that comes back would be sent twice. The sent ledger outlives the
+        # listings and is keyed without the area, so the same role in two cities is one mail.
+        already = {r[0] for r in conn.execute("SELECT ident FROM sent")}
+        todo = [r for r in todo if ident_of(r[1], r[2]) not in already]
     if dry:
         subject, _, text = digest(todo, everything)
         print("\n" + subject + "\n")
@@ -954,6 +1037,8 @@ def run(dry=False, everything=False):
     subject, html, text = digest(todo, everything)
     if send(subject, html, text) and not everything:
         conn.execute("UPDATE jobs SET emailed=1 WHERE emailed=0")
+        conn.executemany("INSERT OR IGNORE INTO sent(ident, ts) VALUES(?, ?)",
+                         [(ident_of(r[1], r[2]), int(time.time())) for r in todo])
         conn.commit()
 
 

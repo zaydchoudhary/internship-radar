@@ -27,6 +27,29 @@ MBA, product, backend and non-technical roles outright.
 `docs/data.json` is both the website's data and the saved state — that is how deduplication
 survives a runner that starts clean every hour.
 
+## Nothing twice
+
+Two separate guards, because the obvious one is not enough:
+
+- **The sent ledger.** Each role that goes out is recorded as a hash of company + title, and
+  that ledger is part of `docs/data.json`. A per-listing "emailed" flag is not sufficient on
+  its own: listings are deleted once they age out, and the flag goes with them, so a reposted
+  role would arrive a second time. The ledger ignores the location, so one role posted in two
+  cities is one email and two entries on the site.
+- **Your own tracker.** `applied.json` holds hashes of every role already in your application
+  spreadsheet. Anything in it is dropped before scoring, and stored listings that reach the
+  tracker later are removed on the next run. Only hashes are committed — this repository is
+  public, and which companies you have applied to is nobody's business.
+
+```sh
+python sync_applied.py     # rebuild applied.json from the tracker, then commit it
+```
+
+`sync_applied.py` reads the `.xlsx` directly as a zip (stdlib only, read-only) and expects
+company in column A and role in column B of a sheet named `Applications`. Edit the constants
+at the top of the file for a different layout. GitHub Actions never sees the spreadsheet; it
+only reads the hashes you commit.
+
 ## Make it yours
 
 Everything tunable is in `config.json`; no code changes needed.

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["config.json", "radar.py", ".github/workflows/radar.yml"]
+    paths: ["config.json", "radar.py", "applied.json", ".github/workflows/radar.yml"]
 
 permissions:
   contents: write
