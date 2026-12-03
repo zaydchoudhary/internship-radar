@@ -1,7 +1,21 @@
 {
  "count": 4,
- "generated": 1796185956,
+ "generated": 1796274329,
  "listings": [
+  {
+   "area": "California",
+   "company": "Qualitest",
+   "emailed": 1,
+   "first_seen": 1796274327,
+   "key": "2162d247adb27d5a",
+   "last_seen": 1796274327,
+   "location": "Santa Clara, CA",
+   "posted": 1796254528,
+   "score": 3,
+   "source": "feed",
+   "title": "AI & Data Center of Excellence Intern",
+   "url": "https://careers.quality-ai.com/job/Santa-Clara-Intern-(AI-&-Data-CoE)-CA-95054/62051044/?ats=successfactors"
+  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
@@ -43,20 +57,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "California",
-   "company": "Lucid Motors",
-   "emailed": 1,
-   "first_seen": 1796185955,
-   "key": "be35d5190df2f89a",
-   "last_seen": 1796185955,
-   "location": "Newark, CA",
-   "posted": 1796152172,
-   "score": 3,
-   "source": "greenhouse:lucidmotors",
-   "title": "Intern, IT Infrastructure, Summer 2027",
-   "url": "https://lucidmotors.com/careers/search/5290758007?gh_jid=5290758007"
   }
  ],
  "recruiter_angles": [
