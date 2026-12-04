@@ -1,21 +1,7 @@
 {
- "count": 4,
- "generated": 1796326122,
+ "count": 3,
+ "generated": 1796349219,
  "listings": [
-  {
-   "area": "California",
-   "company": "Qualitest",
-   "emailed": 1,
-   "first_seen": 1796274327,
-   "key": "2162d247adb27d5a",
-   "last_seen": 1796326121,
-   "location": "Santa Clara, CA",
-   "posted": 1796254528,
-   "score": 3,
-   "source": "feed",
-   "title": "AI & Data Center of Excellence Intern",
-   "url": "https://careers.quality-ai.com/job/Santa-Clara-Intern-(AI-&-Data-CoE)-CA-95054/62051044/?ats=successfactors"
-  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
