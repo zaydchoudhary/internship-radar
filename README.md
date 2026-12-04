@@ -42,13 +42,24 @@ Two separate guards, because the obvious one is not enough:
   public, and which companies you have applied to is nobody's business.
 
 ```sh
-python sync_applied.py     # rebuild applied.json from the tracker, then commit it
+python sync_applied.py               # rebuild applied.json from the tracker, then commit it
+python sync_applied.py --from-file   # read the .xlsx directly, if the logger app is not up
 ```
 
-`sync_applied.py` reads the `.xlsx` directly as a zip (stdlib only, read-only) and expects
-company in column A and role in column B of a sheet named `Applications`. Edit the constants
-at the top of the file for a different layout. GitHub Actions never sees the spreadsheet; it
-only reads the hashes you commit.
+By default it asks a local app that holds the tracker (`127.0.0.1:8765/export-applied`) and
+hashes what comes back. `--from-file` opens the `.xlsx` as a zip instead (stdlib only,
+read-only), expecting company in column A and role in column B of a sheet named
+`Applications`. GitHub Actions never sees the spreadsheet; it only reads the hashes you commit.
+
+On this Mac it also runs itself. `local.radar-applied-sync` runs
+`~/Library/Application Support/Internship Radar/sync-applied.py` at 03:40, which asks the app
+for the tracked roles, hashes them and commits `applied.json` through `gh api`. It lives
+outside `~/Documents` and never touches a clone, because macOS blocks a launchd-run process
+from reading that tree — the working copy and the spreadsheet are both in it. Both writers
+produce byte-identical output, so they never undo each other.
+
+That job keeps its own copy of the hashing for the same reason, with a shared constant
+asserted on both sides; `radar.py --check` fails if they ever drift.
 
 ## Make it yours
 

@@ -952,6 +952,14 @@ def selfcheck():
         import sync_applied
         if sync_applied.ident_of("Acme", "Net Intern") != i("Acme", "Net Intern"):
             fails.append("sync_applied hashes differently from radar: suppression would miss")
+        # The nightly job cannot import this file (launchd has no access to ~/Documents), so
+        # it carries its own copy of ident_of and asserts this same constant. Change the
+        # hashing and this fails here first -- update sync-applied.py in
+        # ~/Library/Application Support/Internship Radar/ and the constant in both.
+        co, ti, want = sync_applied.GOLDEN
+        if i(co, ti) != want:
+            fails.append(f"ident_of({co!r}, {ti!r}) is now {i(co, ti)}, not the {want} the "
+                         f"nightly sync expects: update sync-applied.py too")
     except ImportError:
         pass
 
