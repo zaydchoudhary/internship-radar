@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1796349219,
+ "count": 4,
+ "generated": 1796364027,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -43,6 +43,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
+  },
+  {
+   "area": "Elsewhere in the US",
+   "company": "T-Mobile",
+   "emailed": 1,
+   "first_seen": 1796364025,
+   "key": "e15264cfc4c6fe4d",
+   "last_seen": 1796364025,
+   "location": "Overland Park, Kansas",
+   "posted": 1796342400,
+   "score": 2,
+   "source": "workday:tmobile",
+   "title": "Summer 2027 Systems Reliability Engineer Internship",
+   "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Systems-Reliability-Engineer-Internship_REQ384903"
   }
  ],
  "recruiter_angles": [
@@ -69,6 +83,7 @@
   "5bd0b4e13617eeef",
   "5be8eabb46761a7c",
   "6c3e5aae319f923c",
+  "71dc155cdcdf9c89",
   "73fe6834152a3b23",
   "76b7c8b1f6d43bdd",
   "7d7ead084099890a",
