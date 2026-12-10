@@ -1,6 +1,6 @@
 {
- "count": 4,
- "generated": 1796834847,
+ "count": 3,
+ "generated": 1796885771,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -43,20 +43,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "Remote",
-   "company": "GE Vernova",
-   "emailed": 1,
-   "first_seen": 1796834846,
-   "key": "ad0cf2b33a8d77da",
-   "last_seen": 1796834846,
-   "location": "Remote",
-   "posted": 1796774400,
-   "score": 2,
-   "source": "workday:gevernova",
-   "title": "Field Engineer Intern",
-   "url": "https://gevernova.wd5.myworkdayjobs.com/only_confidential_executive_recruiting/job/Remote/Field-Engineer-Intern_26-2872"
   }
  ],
  "recruiter_angles": [
