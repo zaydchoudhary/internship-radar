@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1796885771,
+ "count": 4,
+ "generated": 1796948088,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -43,6 +43,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
+  },
+  {
+   "area": "California",
+   "company": "Sphere Entertainment Co.",
+   "emailed": 1,
+   "first_seen": 1796948087,
+   "key": "d9426f48b698831e",
+   "last_seen": 1796948087,
+   "location": "Burbank, CA",
+   "posted": 1796915671,
+   "score": 2,
+   "source": "feed",
+   "title": "Technology Operations Graduate Student Associate Intern",
+   "url": "https://www.sphereentertainmentco.com/job/5321548007?gh_jid=5321548007"
   }
  ],
  "recruiter_angles": [
@@ -59,6 +73,7 @@
   "0b49ff892d110302",
   "1770273c0b32a21a",
   "20ba1e16ff2d433a",
+  "222dac6b1a1da9c0",
   "27332bf43019683e",
   "317f2f2f235317f0",
   "3a73870424482e51",
