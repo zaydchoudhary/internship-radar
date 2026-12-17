@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1797469152,
+ "count": 4,
+ "generated": 1797492053,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -43,6 +43,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
+  },
+  {
+   "area": "US-wide (area not stated)",
+   "company": "State Street",
+   "emailed": 1,
+   "first_seen": 1797492052,
+   "key": "f4b03e10cbc04b07",
+   "last_seen": 1797492052,
+   "location": "3 Locations",
+   "posted": 1797465600,
+   "score": 2,
+   "source": "workday:statestreet",
+   "title": "AI Security & Cybersecurity, Technology Intern - Full-time Internship (Jan -June 2027)",
+   "url": "https://statestreet.wd1.myworkdayjobs.com/global/job/Austin-Texas/AI-Security---Cybersecurity--Technology-Intern---Full-time-Internship--Jan--June-2027-_R-801284"
   }
  ],
  "recruiter_angles": [
@@ -94,6 +108,7 @@
   "d6a0b5ba125405c2",
   "d9cacc9bd5ed9875",
   "e550c7b92de98ec8",
-  "e9920349a11df916"
+  "e9920349a11df916",
+  "fc9df12ee84e9833"
  ]
 }
