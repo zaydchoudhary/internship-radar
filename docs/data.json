@@ -1,20 +1,20 @@
 {
- "count": 5,
- "generated": 1797550864,
+ "count": 4,
+ "generated": 1797571578,
  "listings": [
   {
-   "area": "Elsewhere in the US",
-   "company": "Regal Rexnord",
+   "area": "US-wide (area not stated)",
+   "company": "Dow Chemical Company",
    "emailed": 1,
-   "first_seen": 1797550863,
-   "key": "42e6dad28f1be5cf",
-   "last_seen": 1797550863,
-   "location": "Lincoln, MO",
-   "posted": 1797465600,
+   "first_seen": 1797571577,
+   "key": "1cd803ad16c61281",
+   "last_seen": 1797571577,
+   "location": "2 Locations",
+   "posted": 1797552000,
    "score": 2,
-   "source": "feed",
-   "title": "Information Technology Co-op",
-   "url": "https://regalrexnord.wd1.myworkdayjobs.com/careers/job/Lincoln-Missouri-United-States/Information-Technology-Co-Op_R26_06650"
+   "source": "workday:dow",
+   "title": "2026\u20132027 Campus Internship \u2013 Information Technology",
+   "url": "https://dow.wd1.myworkdayjobs.com/ExternalCareers/job/Midland-MI-USA/XMLNAME-2026-2027-Campus-Internship---Information-Technology_R2068953"
   },
   {
    "area": "Elsewhere in the US",
@@ -57,20 +57,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "US-wide (area not stated)",
-   "company": "State Street",
-   "emailed": 1,
-   "first_seen": 1797492052,
-   "key": "f4b03e10cbc04b07",
-   "last_seen": 1797492052,
-   "location": "3 Locations",
-   "posted": 1797465600,
-   "score": 2,
-   "source": "workday:statestreet",
-   "title": "AI Security & Cybersecurity, Technology Intern - Full-time Internship (Jan -June 2027)",
-   "url": "https://statestreet.wd1.myworkdayjobs.com/global/job/Austin-Texas/AI-Security---Cybersecurity--Technology-Intern---Full-time-Internship--Jan--June-2027-_R-801284"
   }
  ],
  "recruiter_angles": [
@@ -97,6 +83,7 @@
   "5b68dcfc018eca46",
   "5bd0b4e13617eeef",
   "5be8eabb46761a7c",
+  "64b39644bc9a0d89",
   "6c3e5aae319f923c",
   "71dc155cdcdf9c89",
   "73fe6834152a3b23",
