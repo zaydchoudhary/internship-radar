@@ -1,21 +1,7 @@
 {
- "count": 4,
- "generated": 1797631330,
+ "count": 3,
+ "generated": 1797643236,
  "listings": [
-  {
-   "area": "US-wide (area not stated)",
-   "company": "Dow Chemical Company",
-   "emailed": 1,
-   "first_seen": 1797571577,
-   "key": "1cd803ad16c61281",
-   "last_seen": 1797571577,
-   "location": "2 Locations",
-   "posted": 1797552000,
-   "score": 2,
-   "source": "workday:dow",
-   "title": "2026\u20132027 Campus Internship \u2013 Information Technology",
-   "url": "https://dow.wd1.myworkdayjobs.com/ExternalCareers/job/Midland-MI-USA/XMLNAME-2026-2027-Campus-Internship---Information-Technology_R2068953"
-  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
