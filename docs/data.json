@@ -1,6 +1,6 @@
 {
- "count": 5,
- "generated": 1797976848,
+ "count": 4,
+ "generated": 1797992593,
  "listings": [
   {
    "area": "US-wide (area not stated)",
@@ -8,9 +8,9 @@
    "emailed": 1,
    "first_seen": 1797976846,
    "key": "4fbf00a9c469f84c",
-   "last_seen": 1797976846,
+   "last_seen": 1797992593,
    "location": "2 Locations",
-   "posted": 1797897600,
+   "posted": 1797984000,
    "score": 3,
    "source": "workday:gfs",
    "title": "Network Administrator Associate Internship",
@@ -57,20 +57,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "Elsewhere in the US",
-   "company": "T-Mobile",
-   "emailed": 1,
-   "first_seen": 1797958164,
-   "key": "ed18d2ab5cde77f8",
-   "last_seen": 1797958164,
-   "location": "Atlanta, Georgia",
-   "posted": 1797897600,
-   "score": 2,
-   "source": "workday:tmobile",
-   "title": "Summer 2027 CyberSecurity Engineer Internship",
-   "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Atlanta-Georgia/Summer-2027-CyberSecurity-Engineer-Internship_REQ386505"
   }
  ],
  "recruiter_angles": [
