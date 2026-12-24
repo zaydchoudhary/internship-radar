@@ -1,7 +1,21 @@
 {
- "count": 3,
- "generated": 1798134460,
+ "count": 4,
+ "generated": 1798153055,
  "listings": [
+  {
+   "area": "Elsewhere in the US",
+   "company": "Public Service Enterprise Group",
+   "emailed": 1,
+   "first_seen": 1798153054,
+   "key": "4497d8a955935a92",
+   "last_seen": 1798153054,
+   "location": "Newark, NJ",
+   "posted": 1798141554,
+   "score": 2,
+   "source": "feed",
+   "title": "IT Intern - EAPS Integration",
+   "url": "https://jobs.pseg.com/job/Newark-Summer-2027-IT-Intern-EAPS-Integration-NJ-07101/1461230300/?ats=successfactors"
+  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
@@ -97,6 +111,7 @@
   "d9cacc9bd5ed9875",
   "e550c7b92de98ec8",
   "e9920349a11df916",
+  "eacb1de6b60cb4b7",
   "f162ecb4dac26be7",
   "f19a6ea7e9fd446b",
   "f7924bbdd47c3950",
