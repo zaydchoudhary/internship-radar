@@ -1,21 +1,7 @@
 {
- "count": 5,
- "generated": 1798063296,
+ "count": 4,
+ "generated": 1798080087,
  "listings": [
-  {
-   "area": "US-wide (area not stated)",
-   "company": "Gordon Food Service",
-   "emailed": 1,
-   "first_seen": 1797976846,
-   "key": "4fbf00a9c469f84c",
-   "last_seen": 1797992593,
-   "location": "2 Locations",
-   "posted": 1797984000,
-   "score": 3,
-   "source": "workday:gfs",
-   "title": "Network Administrator Associate Internship",
-   "url": "https://gfs.wd5.myworkdayjobs.com/usprivate-gfs/job/Wyoming-Michigan/Network-Administrator-Associate-Internship_R-60406-2"
-  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
@@ -36,7 +22,7 @@
    "emailed": 1,
    "first_seen": 1798046363,
    "key": "6d17eb8a46716ca7",
-   "last_seen": 1798063295,
+   "last_seen": 1798080087,
    "location": "Alpharetta, GA, Marysville, OH, Alabama",
    "posted": 1798038014,
    "score": 2,
