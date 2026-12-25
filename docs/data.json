@@ -1,21 +1,7 @@
 {
  "count": 5,
- "generated": 1798220918,
+ "generated": 1798239473,
  "listings": [
-  {
-   "area": "Elsewhere in the US",
-   "company": "Public Service Enterprise Group",
-   "emailed": 1,
-   "first_seen": 1798153054,
-   "key": "4497d8a955935a92",
-   "last_seen": 1798220917,
-   "location": "Newark, NJ",
-   "posted": 1798141554,
-   "score": 2,
-   "source": "feed",
-   "title": "IT Intern - EAPS Integration",
-   "url": "https://jobs.pseg.com/job/Newark-Summer-2027-IT-Intern-EAPS-Integration-NJ-07101/1461230300/?ats=successfactors"
-  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
@@ -60,11 +46,25 @@
   },
   {
    "area": "Elsewhere in the US",
+   "company": "Lockheed Martin",
+   "emailed": 1,
+   "first_seen": 1798239472,
+   "key": "accdf854e025546a",
+   "last_seen": 1798239472,
+   "location": "Fort Worth, TX",
+   "posted": 1798228578,
+   "score": 2,
+   "source": "feed",
+   "title": "Information Technology Health Digital Solutions / AI Intern - Enterprise Business Services",
+   "url": "https://lockheedmartin.eightfold.ai/careers/job/996477363194"
+  },
+  {
+   "area": "Elsewhere in the US",
    "company": "Southern First Bank",
    "emailed": 1,
    "first_seen": 1798220917,
    "key": "ce7be9e3954b5b11",
-   "last_seen": 1798220917,
+   "last_seen": 1798239472,
    "location": "Greenville, SC",
    "posted": 1798212835,
    "score": 3,
@@ -86,6 +86,7 @@
   "0aab48ba00b826d6",
   "0b49ff892d110302",
   "1770273c0b32a21a",
+  "1dfe725f9ed1a85a",
   "20ba1e16ff2d433a",
   "222dac6b1a1da9c0",
   "27332bf43019683e",
