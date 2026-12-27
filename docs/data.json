@@ -1,21 +1,7 @@
 {
- "count": 6,
- "generated": 1798382442,
+ "count": 4,
+ "generated": 1798400987,
  "listings": [
-  {
-   "area": "Elsewhere in the US",
-   "company": "Farm Bureau Financial Services",
-   "emailed": 1,
-   "first_seen": 1798302466,
-   "key": "467add095008f2e1",
-   "last_seen": 1798382442,
-   "location": "West Des Moines, IA",
-   "posted": 1798297748,
-   "score": 3,
-   "source": "feed",
-   "title": "Information Technology Intern",
-   "url": "https://fbfs.csod.com/ux/ats/careersite/1/requisition/6816/application?c=fbfs"
-  },
   {
    "area": "Elsewhere in the US",
    "company": "T-Mobile",
@@ -50,7 +36,7 @@
    "emailed": 1,
    "first_seen": 1798332732,
    "key": "8a29188fffcaeeb9",
-   "last_seen": 1798382442,
+   "last_seen": 1798400987,
    "location": "Frankfort, KY",
    "posted": 1798329599,
    "score": 2,
@@ -71,20 +57,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "Elsewhere in the US",
-   "company": "Farm Bureau Financial Services",
-   "emailed": 1,
-   "first_seen": 1798302466,
-   "key": "90d2ed9bd12ef4c8",
-   "last_seen": 1798382442,
-   "location": "West Des Moines, IA",
-   "posted": 1798297748,
-   "score": 3,
-   "source": "feed",
-   "title": "Information Technology Intern - Data Management",
-   "url": "https://fbfs.csod.com/ux/ats/careersite/1/requisition/6827/application?c=fbfs"
   }
  ],
  "recruiter_angles": [
