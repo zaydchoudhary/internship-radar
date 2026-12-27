@@ -1,6 +1,6 @@
 {
  "count": 7,
- "generated": 1798355876,
+ "generated": 1798364946,
  "listings": [
   {
    "area": "Indiana",
@@ -8,7 +8,7 @@
    "emailed": 1,
    "first_seen": 1798302466,
    "key": "2e6378af84bb06af",
-   "last_seen": 1798355876,
+   "last_seen": 1798364945,
    "location": "Jasper, IN",
    "posted": 1798281850,
    "score": 2,
@@ -22,7 +22,7 @@
    "emailed": 1,
    "first_seen": 1798302466,
    "key": "467add095008f2e1",
-   "last_seen": 1798355876,
+   "last_seen": 1798364945,
    "location": "West Des Moines, IA",
    "posted": 1798297748,
    "score": 3,
@@ -64,7 +64,7 @@
    "emailed": 1,
    "first_seen": 1798332732,
    "key": "8a29188fffcaeeb9",
-   "last_seen": 1798355876,
+   "last_seen": 1798364945,
    "location": "Frankfort, KY",
    "posted": 1798329599,
    "score": 2,
@@ -92,7 +92,7 @@
    "emailed": 1,
    "first_seen": 1798302466,
    "key": "90d2ed9bd12ef4c8",
-   "last_seen": 1798355876,
+   "last_seen": 1798364945,
    "location": "West Des Moines, IA",
    "posted": 1798297748,
    "score": 3,
