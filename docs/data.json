@@ -1,6 +1,6 @@
 {
  "count": 6,
- "generated": 1798567442,
+ "generated": 1798587667,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -36,7 +36,7 @@
    "emailed": 1,
    "first_seen": 1798537154,
    "key": "7d4b2721f8abf6b1",
-   "last_seen": 1798567441,
+   "last_seen": 1798587666,
    "location": "Columbus, OH",
    "posted": 1798508280,
    "score": 3,
@@ -50,7 +50,7 @@
    "emailed": 1,
    "first_seen": 1798567441,
    "key": "7e0a56ba8f33eba4",
-   "last_seen": 1798567441,
+   "last_seen": 1798587666,
    "location": "Santa Clara, CA",
    "posted": 1798502400,
    "score": 3,
@@ -73,18 +73,18 @@
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
   },
   {
-   "area": "Elsewhere in the US",
-   "company": "Keurig Dr Pepper",
+   "area": "US-wide (area not stated)",
+   "company": "QTS Data Centers",
    "emailed": 1,
-   "first_seen": 1798509417,
-   "key": "d36d51752ff3c77d",
-   "last_seen": 1798567441,
-   "location": "Burlington, MA",
-   "posted": 1798486622,
-   "score": 2,
-   "source": "feed",
-   "title": "Mobile App Development Co-op - Mobile App Development, Information Technology",
-   "url": "https://kdrp.eightfold.ai/careers/job/1305713747044"
+   "first_seen": 1798587666,
+   "key": "f5a53d409f75a07f",
+   "last_seen": 1798587666,
+   "location": "2 Locations",
+   "posted": 1798502400,
+   "score": 5,
+   "source": "workday:qtsdatacenters",
+   "title": "Summer 2027 Internship: Data Center Infrastructure Management (DCIM)",
+   "url": "https://qtsdatacenters.wd5.myworkdayjobs.com/qts/job/Suwanee-GA/Summer-2027-Internship--Data-Center-Infrastructure-Management--DCIM-_R2026-1892"
   }
  ],
  "recruiter_angles": [
@@ -122,6 +122,7 @@
   "73fe6834152a3b23",
   "76b7c8b1f6d43bdd",
   "771ec15acc1e641b",
+  "7b63ce958ed71394",
   "7d7ead084099890a",
   "7ed39b3ddbe175e5",
   "8ad751253b84c1e7",
