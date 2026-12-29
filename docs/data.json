@@ -1,6 +1,6 @@
 {
- "count": 4,
- "generated": 1798509419,
+ "count": 5,
+ "generated": 1798537155,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -32,6 +32,20 @@
   },
   {
    "area": "Elsewhere in the US",
+   "company": "Cologix",
+   "emailed": 1,
+   "first_seen": 1798537154,
+   "key": "7d4b2721f8abf6b1",
+   "last_seen": 1798537154,
+   "location": "Columbus, OH",
+   "posted": 1798508280,
+   "score": 3,
+   "source": "feed",
+   "title": "Data Center AI and Software Development Intern",
+   "url": "https://jobs.lever.co/cologix/c623c1e7-6951-46bf-abd7-9504ccb8c6b9/apply"
+  },
+  {
+   "area": "Elsewhere in the US",
    "company": "T-Mobile",
    "emailed": 1,
    "first_seen": 1795482205,
@@ -50,7 +64,7 @@
    "emailed": 1,
    "first_seen": 1798509417,
    "key": "d36d51752ff3c77d",
-   "last_seen": 1798509417,
+   "last_seen": 1798537154,
    "location": "Burlington, MA",
    "posted": 1798486622,
    "score": 2,
@@ -78,6 +92,7 @@
   "222dac6b1a1da9c0",
   "27332bf43019683e",
   "317f2f2f235317f0",
+  "3490471897c0badf",
   "3a73870424482e51",
   "4112f217377354f9",
   "427bdcb2e8f64f4b",
