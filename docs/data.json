@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1798480315,
+ "count": 4,
+ "generated": 1798509419,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -43,6 +43,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
+  },
+  {
+   "area": "Elsewhere in the US",
+   "company": "Keurig Dr Pepper",
+   "emailed": 1,
+   "first_seen": 1798509417,
+   "key": "d36d51752ff3c77d",
+   "last_seen": 1798509417,
+   "location": "Burlington, MA",
+   "posted": 1798486622,
+   "score": 2,
+   "source": "feed",
+   "title": "Mobile App Development Co-op - Mobile App Development, Information Technology",
+   "url": "https://kdrp.eightfold.ai/careers/job/1305713747044"
   }
  ],
  "recruiter_angles": [
@@ -80,6 +94,7 @@
   "771ec15acc1e641b",
   "7d7ead084099890a",
   "7ed39b3ddbe175e5",
+  "8ad751253b84c1e7",
   "8ef7267edeff83d5",
   "8fb1576245032cf0",
   "904bed8a4d7aa8ad",
