@@ -1,6 +1,6 @@
 {
- "count": 5,
- "generated": 1798537155,
+ "count": 6,
+ "generated": 1798567442,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -36,13 +36,27 @@
    "emailed": 1,
    "first_seen": 1798537154,
    "key": "7d4b2721f8abf6b1",
-   "last_seen": 1798537154,
+   "last_seen": 1798567441,
    "location": "Columbus, OH",
    "posted": 1798508280,
    "score": 3,
    "source": "feed",
    "title": "Data Center AI and Software Development Intern",
    "url": "https://jobs.lever.co/cologix/c623c1e7-6951-46bf-abd7-9504ccb8c6b9/apply"
+  },
+  {
+   "area": "California",
+   "company": "GlobalFoundries",
+   "emailed": 1,
+   "first_seen": 1798567441,
+   "key": "7e0a56ba8f33eba4",
+   "last_seen": 1798567441,
+   "location": "Santa Clara, CA",
+   "posted": 1798502400,
+   "score": 3,
+   "source": "feed",
+   "title": "Design Engineer Intern - CPU IP Engineering",
+   "url": "https://globalfoundries.wd1.myworkdayjobs.com/External/job/USA---California---Santa-Clara/Design-Engineer-Intern--CPU-IP-Engineering--Summer-2027-_JR-2604032-1"
   },
   {
    "area": "Elsewhere in the US",
@@ -64,7 +78,7 @@
    "emailed": 1,
    "first_seen": 1798509417,
    "key": "d36d51752ff3c77d",
-   "last_seen": 1798537154,
+   "last_seen": 1798567441,
    "location": "Burlington, MA",
    "posted": 1798486622,
    "score": 2,
@@ -96,6 +110,7 @@
   "3a73870424482e51",
   "4112f217377354f9",
   "427bdcb2e8f64f4b",
+  "507e27609a70e6cc",
   "5695624b6efde37b",
   "5b68dcfc018eca46",
   "5bd0b4e13617eeef",
