@@ -1,6 +1,6 @@
 {
- "count": 6,
- "generated": 1798587667,
+ "count": 3,
+ "generated": 1798612220,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -32,34 +32,6 @@
   },
   {
    "area": "Elsewhere in the US",
-   "company": "Cologix",
-   "emailed": 1,
-   "first_seen": 1798537154,
-   "key": "7d4b2721f8abf6b1",
-   "last_seen": 1798587666,
-   "location": "Columbus, OH",
-   "posted": 1798508280,
-   "score": 3,
-   "source": "feed",
-   "title": "Data Center AI and Software Development Intern",
-   "url": "https://jobs.lever.co/cologix/c623c1e7-6951-46bf-abd7-9504ccb8c6b9/apply"
-  },
-  {
-   "area": "California",
-   "company": "GlobalFoundries",
-   "emailed": 1,
-   "first_seen": 1798567441,
-   "key": "7e0a56ba8f33eba4",
-   "last_seen": 1798587666,
-   "location": "Santa Clara, CA",
-   "posted": 1798502400,
-   "score": 3,
-   "source": "feed",
-   "title": "Design Engineer Intern - CPU IP Engineering",
-   "url": "https://globalfoundries.wd1.myworkdayjobs.com/External/job/USA---California---Santa-Clara/Design-Engineer-Intern--CPU-IP-Engineering--Summer-2027-_JR-2604032-1"
-  },
-  {
-   "area": "Elsewhere in the US",
    "company": "T-Mobile",
    "emailed": 1,
    "first_seen": 1795482205,
@@ -71,20 +43,6 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 Fiber Technical Engineering Operations Internship",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Overland-Park-Kansas/Summer-2027-Fiber-Technical-Engineering-Operations-Internship_REQ383611"
-  },
-  {
-   "area": "US-wide (area not stated)",
-   "company": "QTS Data Centers",
-   "emailed": 1,
-   "first_seen": 1798587666,
-   "key": "f5a53d409f75a07f",
-   "last_seen": 1798587666,
-   "location": "2 Locations",
-   "posted": 1798502400,
-   "score": 5,
-   "source": "workday:qtsdatacenters",
-   "title": "Summer 2027 Internship: Data Center Infrastructure Management (DCIM)",
-   "url": "https://qtsdatacenters.wd5.myworkdayjobs.com/qts/job/Suwanee-GA/Summer-2027-Internship--Data-Center-Infrastructure-Management--DCIM-_R2026-1892"
   }
  ],
  "recruiter_angles": [
