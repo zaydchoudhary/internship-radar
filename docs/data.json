@@ -1,6 +1,6 @@
 {
- "count": 3,
- "generated": 1798666018,
+ "count": 4,
+ "generated": 1798685139,
  "listings": [
   {
    "area": "Elsewhere in the US",
@@ -15,6 +15,20 @@
    "source": "workday:tmobile",
    "title": "Summer 2027 AI Engineering Internship - Site Reliability & Automation",
    "url": "https://tmobile.wd1.myworkdayjobs.com/External/job/Atlanta-Georgia/Summer-2027-AI-Engineering-Internship---Site-Reliability---Automation_REQ383239"
+  },
+  {
+   "area": "Elsewhere in the US",
+   "company": "The Kresge Foundation",
+   "emailed": 1,
+   "first_seen": 1798685138,
+   "key": "72335d12f1625101",
+   "last_seen": 1798685138,
+   "location": "Troy, MI",
+   "posted": 1798673762,
+   "score": 3,
+   "source": "feed",
+   "title": "Information Technology Intern",
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=87274f4c-cc7a-4ce9-97ab-d86186933f96&jobId=9207393043473_149&requisitionId=9207393043473_149"
   },
   {
    "area": "US-wide (area not stated)",
@@ -91,6 +105,7 @@
   "95f7976219cacf82",
   "9b63af8c13d0cd21",
   "9c89d9da30b163eb",
+  "a00dce66222a0888",
   "accc48954356ce15",
   "b35eaf079f391d19",
   "b424bd0bccc27ae4",
